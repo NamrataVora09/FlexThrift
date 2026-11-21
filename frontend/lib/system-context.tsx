@@ -49,9 +49,18 @@ export function SystemProvider({ children }: { children: ReactNode }) {
         // Store app messages in a lookup map
         if (Array.isArray(res.data.app_messages)) {
           const msgMap: Record<string, string> = {};
-          res.data.app_messages.forEach((m: AppMessage) => {
+    	  //Namrata 14th nov-Directly On Server start
+          /*res.data.app_messages.forEach((m: AppMessage) => {
             msgMap[m.message_key] = m.message_value;
-          });
+          });*/
+    		res.data.app_messages.forEach((m: any) => {
+    			const key = m.key || m.message_key;
+    			const val = m.message || m.message_value;
+    			if(key) {
+    				msgMap[key] = val;
+    			}
+    		});
+    //Namrata 14th nov-Directly On Server start
           setMessages(msgMap);
         }
       }

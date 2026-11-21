@@ -679,13 +679,33 @@ export default function HomePageClient() {
     setSavingAot(false);
     setEditingSection(fresh);
   };
-
   const persistCards = async (next: CategoryCard[]) => {
     setCategoryCards(next);
+    setCatImgIdx(prev => {
+      const updated = [...prev];
+      while (updated.length < next.length) updated.push(0);
+      return updated.slice(0, next.length);
+    });
+
     try {
-      await api.post('/superadmin/update-landing-content', { category_cards: JSON.stringify(next) });
-    } catch (err) {
-      console.error('Save error:', err);
+      const res: any = await api.post<any>('/superadmin/update-landing-content', {
+        category_cards: JSON.stringify(next),
+      });
+
+      console.log("SAVE RESPONSE:", res?.data || res);
+
+      const isSuccess = res?.success === true || res?.data?.success === true;
+
+      if (!isSuccess) {
+        console.error("Database save failed:", res);
+        showToast.error("Card could not be saved. Check console.");
+        return;
+      }
+
+      console.log("Category cards saved successfully");
+    } catch (err: any) {
+      console.error("Save error:", err?.response?.data || err);
+      showToast.error("Save failed. Check console.");
     }
   };
 
@@ -699,7 +719,7 @@ export default function HomePageClient() {
     setCategoryCards(prev => {
       const next = [...prev];
       const card = { ...next[cardIdx] };
-      const nextImgs = [...card.imgs];
+      const nextImgs = [...(card.imgs || [])];
       if (existingImgIdx !== undefined) {
         nextImgs[existingImgIdx] = localUrl;
       } else {
@@ -710,51 +730,48 @@ export default function HomePageClient() {
       return next;
     });
 
-    const loadingKey = `${cardIdx}-${existingImgIdx !== undefined ? existingImgIdx : categoryCards[cardIdx].imgs.length}`;
+    const loadingKey = `${cardIdx}-${existingImgIdx !== undefined ? existingImgIdx : (categoryCards[cardIdx]?.imgs?.length ?? 0)}`;
     setCardUploadLoading(prev => ({ ...prev, [loadingKey]: true }));
 
     try {
       const formData = new FormData();
       formData.append('image', file);
 
-      const res = await api.upload<{ path: string; url: string }>('/superadmin/upload-landing-card-image', formData);
+      const res: any = await api.upload<{ path: string; url: string }>('/superadmin/upload-landing-card-image', formData);
 
-      if (res.success && res.data) {
-        const serverUrl = res.data.url || `${API_BASE.replace('/api/v1', '')}/${res.data.path}`;
+      const resData = res?.data || res;
+      const serverUrl = resData?.url || res?.url
+        || (resData?.path ? `${API_BASE.replace('/api/v1', '')}/${resData.path}` : null)
+        || (res?.path ? `${API_BASE.replace('/api/v1', '')}/${res.path}` : null);
 
-        // Replace localUrl with serverUrl
+      if (res?.success && serverUrl) {
+        // Replace localUrl with serverUrl and persist
         setCategoryCards(prev => {
           const next = prev.map((c, i) => {
             if (i !== cardIdx) return c;
-            const updatedImgs = c.imgs.map(img => img === localUrl ? serverUrl : img);
-            const updatedCard = { ...c, imgs: updatedImgs };
-
-            // Trigger persistence with the fresh 'next' array
-            // We do it here to ensure we have the absolute latest state
-            const fullNext = prev.map((pC, pI) => pI === i ? updatedCard : pC);
-            persistCards(fullNext);
-
-            return updatedCard;
+            const updatedImgs = (c.imgs || []).map(img => img === localUrl ? serverUrl : img);
+            return { ...c, imgs: updatedImgs };
           });
+          persistCards(next);
           return next;
         });
+        setUploadError(null);
+        showToast.success('Image uploaded successfully!');
       } else {
-        setUploadError(res.message || 'Upload failed');
-        // Keep the local preview but show error? 
-        // Actually, better to remove if it failed to save, but let's keep it for a moment so they see the error
+        const errMsg = res?.message && res.message !== 'Image uploaded.' ? res.message : 'Upload failed';
+        setUploadError(errMsg);
         setTimeout(() => {
-          setCategoryCards(prev => prev.map((c, i) => i === cardIdx ? { ...c, imgs: c.imgs.filter(img => img !== localUrl) } : c));
+          setCategoryCards(prev => prev.map((c, i) => i === cardIdx ? { ...c, imgs: (c.imgs || []).filter(img => img !== localUrl) } : c));
         }, 3000);
       }
     } catch (err) {
       console.error('Upload error:', err);
       setUploadError('Network error during upload');
       setTimeout(() => {
-        setCategoryCards(prev => prev.map((c, i) => i === cardIdx ? { ...c, imgs: c.imgs.filter(img => img !== localUrl) } : c));
+        setCategoryCards(prev => prev.map((c, i) => i === cardIdx ? { ...c, imgs: (c.imgs || []).filter(img => img !== localUrl) } : c));
       }, 3000);
     } finally {
       setCardUploadLoading(prev => ({ ...prev, [loadingKey]: false }));
-      // Revoke after a delay to ensure it's replaced
       setTimeout(() => URL.revokeObjectURL(localUrl), 5000);
     }
   };
@@ -813,36 +830,45 @@ export default function HomePageClient() {
 
                   {/* Right: single auto-scrolling image */}
                   <div className="relative  w-full h-full flex-1 overflow-hidden">
-                    <img
-                      src={cat.imgs[catImgIdx[i]]}
-                      alt={cat.name}
-                      className="w-full h-full min-h-[400px] object-cover transition-opacity duration-500"
-                    />
-
-                    {/* Dot indicators */}
-                    <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
-                      {cat.imgs.map((_, j) => (
-                        <div
-                          key={j}
-                          onClick={e => { e.preventDefault(); setCatImgIdx(prev => prev.map((v, k) => k === i ? j : v)); }}
-                          className={`w-2 h-2 rounded-full cursor-pointer transition-colors ${catImgIdx[i] === j ? 'bg-white' : 'bg-white/40'}`}
+                    {cat.imgs && cat.imgs.length > 0 ? (
+                      <>
+                        <img
+                          src={cat.imgs[catImgIdx[i] ?? 0] ?? cat.imgs[0]}
+                          alt={cat.name}
+                          loading="lazy"
+                          className="w-full h-full min-h-[400px] object-cover transition-opacity duration-500"
                         />
-                      ))}
-                    </div>
 
-                    {/* Prev / Next arrows */}
-                    <button
-                      onClick={e => { e.preventDefault(); setCatImgIdx(prev => prev.map((idx, k) => k === i ? (idx - 1 + cat.imgs.length) % cat.imgs.length : idx)); }}
-                      className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white w-7 h-7 rounded-full flex items-center justify-center z-10 transition-colors"
-                    >
-                      <i className="bi bi-chevron-left text-sm"></i>
-                    </button>
-                    <button
-                      onClick={e => { e.preventDefault(); setCatImgIdx(prev => prev.map((idx, k) => k === i ? (idx + 1) % cat.imgs.length : idx)); }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white w-7 h-7 rounded-full flex items-center justify-center z-10 transition-colors"
-                    >
-                      <i className="bi bi-chevron-right text-sm"></i>
-                    </button>
+                        {/* Dot indicators */}
+                        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+                          {cat.imgs.map((_, j) => (
+                            <div
+                              key={j}
+                              onClick={e => { e.preventDefault(); setCatImgIdx(prev => { const next = [...prev]; while (next.length <= i) next.push(0); next[i] = j; return next; }); }}
+                              className={`w-2 h-2 rounded-full cursor-pointer transition-colors ${(catImgIdx[i] ?? 0) === j ? 'bg-white' : 'bg-white/40'}`}
+                            />
+                          ))}
+                        </div>
+
+                        {/* Prev / Next arrows */}
+                        <button
+                          onClick={e => { e.preventDefault(); setCatImgIdx(prev => { const next = [...prev]; while (next.length <= i) next.push(0); next[i] = (next[i] - 1 + cat.imgs.length) % cat.imgs.length; return next; }); }}
+                          className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white w-7 h-7 rounded-full flex items-center justify-center z-10 transition-colors"
+                        >
+                          <i className="bi bi-chevron-left text-sm"></i>
+                        </button>
+                        <button
+                          onClick={e => { e.preventDefault(); setCatImgIdx(prev => { const next = [...prev]; while (next.length <= i) next.push(0); next[i] = (next[i] + 1) % cat.imgs.length; return next; }); }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white w-7 h-7 rounded-full flex items-center justify-center z-10 transition-colors"
+                        >
+                          <i className="bi bi-chevron-right text-sm"></i>
+                        </button>
+                      </>
+                    ) : (
+                      <div className="w-full h-full min-h-[400px] bg-gray-100 flex items-center justify-center text-gray-300">
+                        <i className="bi bi-image text-5xl"></i>
+                      </div>
+                    )}
                   </div>
                 </Link>
                

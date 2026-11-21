@@ -1720,11 +1720,20 @@ class SharedApi extends BaseApiController
         $content['app_messages'] = $appMessages;
 
         // Override dashboard subtitles with specific values from app_messages if they exist
-        foreach ($appMessages as $m) {
+      	//Namrata 14th nov-Direct changes on server start
+        /*foreach ($appMessages as $m) {
             if (in_array($m['message_key'], ['seller_dashboard_subtitle', 'buyer_dashboard_subtitle']) && !empty($m['message_value'])) {
                 $content[$m['message_key']] = $m['message_value'];
             }
+        }*/
+      	foreach ($appMessages as $m) {
+            $mKey = $m['key'] ?? $m['message_key'] ?? '';
+            $mVal = $m['message'] ?? $m['message_value'] ?? '';
+            if (in_array($mKey, ['seller_dashboard_subtitle', 'buyer_dashboard_subtitle']) && !empty($mVal)) {
+                $content[$mKey] = $mVal;
+            }
         }
+      	//Namrata 14th nov-Direct changes on server start
 
         return $this->respond(['success' => true, 'data' => $content]);
     }

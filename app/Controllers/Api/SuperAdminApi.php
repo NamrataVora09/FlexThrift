@@ -5196,7 +5196,17 @@ private function processImage($source, $subDir): ?string
             $saved++;
         }
 
-        return $this->respond(['success' => true, 'message' => "Landing content updated ({$saved} keys saved)."]);
+		//Namrata 14th Nov-Direct changes on server start
+        //return $this->respond(['success' => true, 'message' => "Landing content updated ({$saved} keys saved)."]);
+		return $this->respond([
+            'success' => true,
+            'message' => "Landing content updated ({$saved} keys saved).",
+            'data'    => [
+                'saved'   => $saved,
+                'success' => true,
+            ],
+        ]);
+		//Namrata 14th Nov-Direct changes on server end
     }
 
     /**
@@ -5244,6 +5254,10 @@ private function processImage($source, $subDir): ?string
         return $this->respond([
             'success' => true,
             'message' => 'Image uploaded.',
+			'data'    => [
+                'path' => $publicPath,
+                'url'  => base_url($publicPath),
+            ],
             'path'    => $publicPath,
             'url'     => base_url($publicPath),
         ]);

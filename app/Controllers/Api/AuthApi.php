@@ -494,7 +494,14 @@ class AuthApi extends BaseApiController
         ]);
         // --- Duplicate detection: check email and phone upfront ---
         $existingByEmail  = $this->userModel->getUserByEmail($data['email']);
-        $existingByMobile = $this->userModel->where('mobile', $data['mobile'])->first();
+        //Namrata 17th Oct-Reg11 Start
+        //$existingByMobile = $this->userModel->where('mobile', $data['mobile'])->first();
+        $existingByMobile = $this->userModel->groupStart()
+                                    ->where('mobile', $data['mobile'])
+                                    ->orWhere('alternate_mobile', $data['mobile'])
+                                    ->groupEnd()
+                                    ->first();
+        //Namrata 17th Oct-Reg11 End
         $requestedType    = $data['user_type'] ?? 'buyer';
 
         // Case A: Both email AND phone belong to the SAME existing account → conflict
@@ -509,9 +516,11 @@ class AuthApi extends BaseApiController
         if ($existingByEmail && $existingByMobile && $existingByEmail['id'] !== $existingByMobile['id']) {
             return $this->respond([
                 'success' => false,
-                'message' => 'This email address and mobile number are each associated with different existing accounts. Please use credentials that belong to a single account.',
+                'message' => 'This email address and mobile number are each associated with different existing accounts.',
             ], 409);
         }
+      //Namrata 17th Oct-Reg12-Changed the above message. 'message' => 'This email address and mobile number are each associated with different existing accounts. Please use credentials that belong to a single account.',
+
 
         // Case C: Only email matches an existing account → conflict
         if ($existingByEmail && !$existingByMobile) {
@@ -1005,16 +1014,16 @@ class AuthApi extends BaseApiController
 
         $email = \Config\Services::email();
         $email->initialize($emailConfig);
-        $email->setFrom($cfg['smtp_from_email'] ?? 'info@flexmarket.com', $cfg['smtp_from_name'] ?? 'Flex Market');
+        $email->setFrom($cfg['smtp_from_email'] ?? 'info@flexthrift.com', $cfg['smtp_from_name'] ?? 'Flex Thrift');//Namrata 17th Oct-Reg4-changed market to thrift
         $email->setTo($to);
-        $email->setSubject('Your Flex Market OTP');
+        $email->setSubject('Your Flex Thrift OTP');//Namrata 17th Oct-Reg4-changed market to thrift
         $email->setMessage("
             <h2>Hello {$name},</h2>
             <p>Your OTP is: <strong style='font-size:24px;color:#ffc63a;'>{$otp}</strong></p>
             <p>This OTP expires in 10 minutes.</p>
-            <br><p>— Flex Market</p>
+            <br><p>— Flex Thrift</p>
         ");
-
+		//Namrata 17th Oct-Reg4-changed market to thrift in <p></p> above
         if (!$email->send(false)) {
             log_message('error', 'Email failed to send to: ' . $to);
             log_message('error', 'Email Debugger: ' . $email->printDebugger(['headers', 'subject', 'body']));
