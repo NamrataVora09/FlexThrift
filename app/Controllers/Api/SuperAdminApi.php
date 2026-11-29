@@ -1889,7 +1889,10 @@ class SuperAdminApi extends AdminApi
     {
         $db = \Config\Database::connect();
         $requests = $db->table('product_edit_requests r')
-            ->select('r.*, p.title as original_title, p.listing_type, p.listing_type_category, p.listing_type_category as listing_category_name, p.category, p.color, p.used_times, p.usage_label, p.price, p.original_price, p.rental_cost, p.rental_deposit, p.description, u.name as seller_name, u.email as seller_email, u.seller_rating_avg, u.seller_rating_count')
+            // Gemini-F4_2026-11-28 START
+            // ->select('r.*, p.title as original_title, p.listing_type, p.listing_type_category, p.listing_type_category as listing_category_name, p.category, p.color, p.used_times, p.usage_label, p.price, p.original_price, p.rental_cost, p.rental_deposit, p.description, u.name as seller_name, u.email as seller_email, u.seller_rating_avg, u.seller_rating_count')
+            ->select('r.*, p.title as original_title, p.listing_type, p.listing_type_category, p.listing_type_category as listing_category_name, p.category, p.color, p.used_times, p.usage_label, p.price, p.original_price, p.rental_cost, p.rental_deposit, p.description, p.inclusions, p.exclusions, p.defects_declarations, u.name as seller_name, u.email as seller_email, u.seller_rating_avg, u.seller_rating_count')
+            // Gemini-F4_2026-11-28 END
             ->join('products p', 'p.id = r.product_id', 'left')
             ->join('users u', 'u.id = p.seller_id', 'left')
             ->where('r.status', 'changesPending')
@@ -2023,6 +2026,15 @@ class SuperAdminApi extends AdminApi
                 log_message('error', "Failed to update product ID: {$request['product_id']} for edit request ID: {$id}");
                 return $this->respond(['success' => false, 'message' => 'Failed to update product'], 500);
             }
+
+            // Gemini-F2_2026-11-28 START
+            SellerApi::syncAllowedLocation(
+                $db,
+                $productUpdateData['dispatch_state'] ?? '',
+                $productUpdateData['dispatch_city'] ?? '',
+                true
+            );
+            // Gemini-F2_2026-11-28 END
 
             // Handle new temp images - move from temp to permanent location
             $tempImages = json_decode($request['temp_images'] ?? '[]', true);
@@ -2201,7 +2213,10 @@ class SuperAdminApi extends AdminApi
             $previousData = json_decode($product['previous_data'], true);
             if (is_array($previousData)) {
                 $restoreFields = [
-                    'title', 'description', 'listing_type', 'listing_type_category',
+                    // Gemini-F4_2026-11-28 START
+                    // 'title', 'description', 'listing_type', 'listing_type_category',
+                    'title', 'description', 'inclusions', 'exclusions', 'defects_declarations', 'listing_type', 'listing_type_category',
+                    // Gemini-F4_2026-11-28 END
                     'product_type', 'category', 'sub_category', 'color', 'gender',
                     'used_times', 'original_price', 'price', 'rental_cost', 'rental_deposit',
                     'dispatch_address', 'dispatch_city', 'dispatch_state', 'dispatch_pin_code',
@@ -3134,6 +3149,17 @@ class SuperAdminApi extends AdminApi
         }
 
         $db->table('products')->where('id', $id)->update($updateFields);
+
+        // Gemini-F2_2026-11-28 START
+        if ($newStatus === 'approved') {
+            SellerApi::syncAllowedLocation(
+                $db,
+                $product['dispatch_state'] ?? '',
+                $product['dispatch_city'] ?? '',
+                true
+            );
+        }
+        // Gemini-F2_2026-11-28 END
 
         return $this->respond(['success' => true, 'message' => "Product status changed to {$newStatus}."]);
     }
@@ -4533,6 +4559,11 @@ private function processImage($source, $subDir): ?string
                     'seller_id' => $sellerId, 'title' => $title, 'listing_type' => $listingType,
                     'original_price' => $originalPrice,
                     'description' => $data['description'] ?? '',
+                    // Gemini-F4_2026-11-28 START
+                    'inclusions' => ($inc = trim((string)($data['inclusions'] ?? ''))) !== '' ? $inc : null,
+                    'exclusions' => ($exc = trim((string)($data['exclusions'] ?? ''))) !== '' ? $exc : null,
+                    'defects_declarations' => ($def = trim((string)($data['defects_declarations'] ?? ''))) !== '' ? $def : null,
+                    // Gemini-F4_2026-11-28 END
                     'selling_price' => $data['selling_price'] ?? null,
                     'rental_cost' => $data['rental_cost'] ?? null,
                     'rental_deposit' => $data['rental_deposit'] ?? null,

@@ -10,6 +10,11 @@ interface Product {
   id: number; title: string; listing_type: string; original_price: string; price: string;
   rental_deposit: string; rental_cost: string; category: string; color: string; size: string; gender: string;
   used_times: string; usage_label?: string; has_bill: string; description: string; bill_image: string;
+  // Gemini-F4_2026-11-28 START
+  inclusions?: string;
+  exclusions?: string;
+  defects_declarations?: string;
+  // Gemini-F4_2026-11-28 END
   dispatch_address: string; dispatch_city: string; dispatch_state: string; dispatch_pin_code: string;
   seller_name: string; seller_email: string; seller_mobile: string;
   seller_rating_avg?: string; seller_rating_count?: string; status: string; created_at: string;
@@ -32,6 +37,11 @@ interface EditRequest {
   seller_rating_avg?: string; seller_rating_count?: string;
   images?: Array<{ id: number; image_path: string }>;
   description?: string;
+  // Gemini-F4_2026-11-28 START
+  inclusions?: string;
+  exclusions?: string;
+  defects_declarations?: string;
+  // Gemini-F4_2026-11-28 END
   category?: string;
   color?: string;
   listing_type_name?: string;
@@ -1142,6 +1152,30 @@ export default function PendingProductsView({ role, apiPath, showRatings = false
                       <div className="p-3 bg-light rounded-3 small text-dark" style={{ minHeight: 80, whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>
                         {inspecting.description || 'No description provided.'}
                       </div>
+                      {/* Gemini-F4_2026-11-28 START */}
+                      {(inspecting.inclusions || inspecting.exclusions || inspecting.defects_declarations) && (
+                        <div className="row g-2 mt-2">
+                          <div className="col-md-6">
+                            <label className="text-muted small fw-bold text-uppercase mb-1 d-block" style={{ fontSize: '0.6rem' }}>Inclusions</label>
+                            <div className="p-2 bg-light rounded-3 small text-dark" style={{ whiteSpace: 'pre-wrap' }}>
+                              {inspecting.inclusions || 'Not specified'}
+                            </div>
+                          </div>
+                          <div className="col-md-6">
+                            <label className="text-muted small fw-bold text-uppercase mb-1 d-block" style={{ fontSize: '0.6rem' }}>Exclusions</label>
+                            <div className="p-2 bg-light rounded-3 small text-dark" style={{ whiteSpace: 'pre-wrap' }}>
+                              {inspecting.exclusions || 'Not specified'}
+                            </div>
+                          </div>
+                          <div className="col-12">
+                            <label className="text-muted small fw-bold text-uppercase mb-1 d-block" style={{ fontSize: '0.6rem' }}>Any Defects / Declarations</label>
+                            <div className="p-2 rounded-3 small text-dark" style={{ background: '#fffbeb', border: '1px solid #fde68a', whiteSpace: 'pre-wrap' }}>
+                              {inspecting.defects_declarations || 'Not specified'}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      {/* Gemini-F4_2026-11-28 END */}
                     </div>
 
                     {/* Overview & Categorization */}
@@ -1301,6 +1335,11 @@ export default function PendingProductsView({ role, apiPath, showRatings = false
                     ].filter((item): item is { l: string; v: any } => !!item))}
                     {renderCompSection('Details', [
                       { l: 'Description', v: <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.8rem' }}>{comp.original?.description || 'No description'}</div> },
+                      // Gemini-F4_2026-11-28 START
+                      { l: 'Inclusions', v: <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.8rem' }}>{comp.original?.inclusions || 'Not specified'}</div> },
+                      { l: 'Exclusions', v: <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.8rem' }}>{comp.original?.exclusions || 'Not specified'}</div> },
+                      { l: 'Any Defects / Declarations', v: <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.8rem' }}>{comp.original?.defects_declarations || 'Not specified'}</div> },
+                      // Gemini-F4_2026-11-28 END
                       { l: 'Condition Description', v: comp.original?.description || comp.original?.condition_description || 'N/A' },
                       { l: 'Has Bill', v: Number(comp.original?.has_bill) ? 'Yes' : 'No' },
                       { l: 'Dispatch Location', v: [comp.original?.dispatch_city, comp.original?.dispatch_state].filter(Boolean).join(', ') || 'N/A' },
@@ -1442,6 +1481,11 @@ export default function PendingProductsView({ role, apiPath, showRatings = false
                           ].filter((item): item is { l: string; v: any } => !!item))}
                           {renderCompSection('Details', [
                             { l: 'Description', v: <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.8rem' }}>{diff(orig.description || 'No description', updated.description || 'No description')}</div> },
+                            // Gemini-F4_2026-11-28 START
+                            { l: 'Inclusions', v: <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.8rem' }}>{diff(orig.inclusions || 'Not specified', updated.inclusions || 'Not specified')}</div> },
+                            { l: 'Exclusions', v: <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.8rem' }}>{diff(orig.exclusions || 'Not specified', updated.exclusions || 'Not specified')}</div> },
+                            { l: 'Any Defects / Declarations', v: <div style={{ whiteSpace: 'pre-wrap', fontSize: '0.8rem' }}>{diff(orig.defects_declarations || 'Not specified', updated.defects_declarations || 'Not specified')}</div> },
+                            // Gemini-F4_2026-11-28 END
                             { l: 'Condition Description', v: diff(orig.description || orig.condition_description || 'N/A', updated.description || updated.condition_description || 'N/A') },
                             { l: 'Has Bill', v: diff(Number(orig.has_bill) ? 'Yes' : 'No', Number(updated.has_bill) ? 'Yes' : 'No') },
                             { l: 'Dispatch Location', v: diff([orig.dispatch_city, orig.dispatch_state].filter(Boolean).join(', ') || 'N/A', [updated.dispatch_city, updated.dispatch_state].filter(Boolean).join(', ') || 'N/A') },

@@ -112,6 +112,11 @@ class BuyerApi extends BaseApiController
         $condition = $this->request->getGet('condition'); // 'new' | 'used'
         $specs = $this->request->getGet('specs');     // JSON string
         $productType = $this->request->getGet('product_type'); // e.g. 'Phone,Laptop'
+        // Gemini-F1_2026-11-28 START
+        $dealType = $this->request->getGet('deal_type'); // 'sell', 'rent', or 'sell,rent'
+        $stateFilter = $this->request->getGet('state');
+        $cityFilter = $this->request->getGet('city');
+        // Gemini-F1_2026-11-28 END
         // ─────────────────────────────────────────────────────────────────────
 
         $builder = $db->table('products p')
@@ -149,6 +154,38 @@ class BuyerApi extends BaseApiController
         }
         if ($category)
             $builder->where('p.category', $category);
+
+        // Gemini-F1_2026-11-28 START
+        if ($dealType) {
+            $dealTypes = array_values(array_unique(array_filter(
+                array_map(fn($d) => strtolower(trim($d)), explode(',', (string) $dealType)),
+                fn($d) => in_array($d, ['sell', 'rent'], true)
+            )));
+            if (!empty($dealTypes)) {
+                $builder->whereIn('p.listing_type', $dealTypes);
+            }
+        }
+        if ($stateFilter) {
+            $states = array_values(array_unique(array_filter(
+                array_map(fn($s) => strtolower(SellerApi::normalizeLocationText($s)), explode(',', (string) $stateFilter)),
+                fn($s) => $s !== ''
+            )));
+            if (!empty($states)) {
+                $escapedStates = array_map(fn($s) => $db->escape($s), $states);
+                $builder->where('LOWER(TRIM(p.dispatch_state)) IN (' . implode(',', $escapedStates) . ')', null, false);
+            }
+        }
+        if ($cityFilter) {
+            $cities = array_values(array_unique(array_filter(
+                array_map(fn($c) => strtolower(SellerApi::normalizeLocationText($c)), explode(',', (string) $cityFilter)),
+                fn($c) => $c !== ''
+            )));
+            if (!empty($cities)) {
+                $escapedCities = array_map(fn($c) => $db->escape($c), $cities);
+                $builder->where('LOWER(TRIM(p.dispatch_city)) IN (' . implode(',', $escapedCities) . ')', null, false);
+            }
+        }
+        // Gemini-F1_2026-11-28 END
 
         // ── Apply new filters ─────────────────────────────────────────────────
         if ($minPrice !== null && $minPrice !== '') {
@@ -315,6 +352,53 @@ class BuyerApi extends BaseApiController
         $genders = $db->table('genders')->select('id, name')->get()->getResultArray();
         $sizesRaw = $db->query("SELECT DISTINCT size FROM products WHERE status = 'approved' AND size IS NOT NULL AND size != '' AND size != '[]' ORDER BY size")->getResultArray();
         $priceRange = $db->query("SELECT FLOOR(MIN(COALESCE(price, original_price, 0))) as min_price, CEIL(MAX(COALESCE(price, original_price, rental_cost, 0))) as max_price FROM products WHERE status = 'approved'")->getRowArray();
+        // Gemini-F1_2026-11-28 START
+        $locationOptions = SellerApi::getLocationMasterOptions($db);
+        $approvedLocRows = $db->query("SELECT DISTINCT TRIM(dispatch_state) AS state, TRIM(dispatch_city) AS city FROM products WHERE status = 'approved' AND (TRIM(COALESCE(dispatch_state, '')) != '' OR TRIM(COALESCE(dispatch_city, '')) != '')")->getResultArray();
+        $stateMap = [];
+        foreach ($locationOptions['states'] as $st) {
+            $stateMap[strtolower($st)] = $st;
+        }
+        $cityMap = [];
+        foreach ($locationOptions['state_cities'] as $st => $cList) {
+            $sKey = strtolower($st);
+            $cityMap[$sKey] = $cityMap[$sKey] ?? [];
+            foreach ($cList as $ct) {
+                $cityMap[$sKey][strtolower($ct)] = $ct;
+            }
+        }
+        foreach ($approvedLocRows as $lr) {
+            $st = SellerApi::normalizeLocationText((string) ($lr['state'] ?? ''));
+            $ct = SellerApi::normalizeLocationText((string) ($lr['city'] ?? ''));
+            if ($st === '') {
+                continue;
+            }
+            $sKey = strtolower($st);
+            if (!isset($stateMap[$sKey])) {
+                $stateMap[$sKey] = $st;
+                $cityMap[$sKey] = $cityMap[$sKey] ?? [];
+            }
+            if ($ct !== '') {
+                $cKey = strtolower($ct);
+                if (!isset($cityMap[$sKey][$cKey])) {
+                    $cityMap[$sKey][$cKey] = $ct;
+                }
+            }
+        }
+        $mergedStates = array_values($stateMap);
+        natcasesort($mergedStates);
+        $mergedStates = array_values($mergedStates);
+        $mergedStateCities = [];
+        foreach ($stateMap as $sKey => $sLabel) {
+            $cList = array_values($cityMap[$sKey] ?? []);
+            natcasesort($cList);
+            $mergedStateCities[$sLabel] = array_values($cList);
+        }
+        $mergedLocations = [
+            'states' => $mergedStates,
+            'state_cities' => $mergedStateCities,
+        ];
+        // Gemini-F1_2026-11-28 END
         // ─────────────────────────────────────────────────────────────────────
 
         return $this->respond([
@@ -328,6 +412,17 @@ class BuyerApi extends BaseApiController
                     'total' => $total,
                     'total_pages' => (int) ceil($total / $perPage),
                 ],
+                // Gemini-F1_2026-11-28 START
+                // 'filter_options' => [
+                //     'categories' => $categories,
+                //     'sub_categories' => $subCategories,
+                //     'brands' => $sellerBrands,
+                //     'original_brands' => $originalBrands,
+                //     'colors' => $colors,
+                //     'genders' => $genders,
+                //     'sizes' => array_column($sizesRaw, 'size'),
+                //     'price_range' => $priceRange ?: ['min_price' => 0, 'max_price' => 100000],
+                // ],
                 'filter_options' => [
                     'categories' => $categories,
                     'sub_categories' => $subCategories,
@@ -337,7 +432,13 @@ class BuyerApi extends BaseApiController
                     'genders' => $genders,
                     'sizes' => array_column($sizesRaw, 'size'),
                     'price_range' => $priceRange ?: ['min_price' => 0, 'max_price' => 100000],
+                    'deal_types' => [
+                        ['value' => 'sell', 'label' => 'Sell'],
+                        ['value' => 'rent', 'label' => 'Rent'],
                 ],
+                    'locations' => $mergedLocations,
+                ],
+                // Gemini-F1_2026-11-28 END
             ],
         ]);
     }

@@ -102,6 +102,15 @@ class SharedApi extends BaseApiController
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
 
+        // Gemini-F2_2026-11-28 START
+        SellerApi::syncAllowedLocation(
+            $db,
+            $product['dispatch_state'] ?? '',
+            $product['dispatch_city'] ?? '',
+            true
+        );
+        // Gemini-F2_2026-11-28 END
+
         return $this->respond(['success' => true, 'message' => 'Product approved']);
     }
 
