@@ -45,6 +45,12 @@ interface FormMeta {
     category: Record<string, Attribute[]>;
     sub_category: Record<string, Attribute[]>;
   };
+  // Gemini-F2_2026-11-28 START
+  locations?: {
+    states: string[];
+    state_cities: Record<string, string[]>;
+  };
+  // Gemini-F2_2026-11-28 END
 }
 
 interface ValidationRule {
@@ -78,8 +84,15 @@ const priceSuggestion: React.CSSProperties = {
   border: '1px solid rgba(0,0,0,0.05)'
 };
 
-const PRODUCT_CSV_TEMPLATE = `title,seller_email,listing_type,original_price,selling_price,rental_cost,rental_deposit,description,brand_name,color,size,gender,category,times_used,condition_description,status,images
-Blue Denim Jacket,admin@example.com,sell,2500,1800,,,Stylish denim jacket,Levi's,Blue,L,Male,Jackets,3,Good condition,pending,"https://example.com/img1.jpg,https://example.com/img2.jpg"`;
+// Gemini-F4_2026-11-28 START
+// const PRODUCT_CSV_TEMPLATE = `title,seller_email,listing_type,original_price,selling_price,rental_cost,rental_deposit,description,brand_name,color,size,gender,category,times_used,condition_description,status,images
+// Blue Denim Jacket,admin@example.com,sell,2500,1800,,,Stylish denim jacket,Levi's,Blue,L,Male,Jackets,3,Good condition,pending,"https://example.com/img1.jpg,https://example.com/img2.jpg"`;
+const PRODUCT_CSV_TEMPLATE = `title,seller_email,listing_type,original_price,selling_price,rental_cost,rental_deposit,description,inclusions,exclusions,defects_declarations,brand_name,color,size,gender,category,times_used,condition_description,status,images
+Blue Denim Jacket,admin@example.com,sell,2500,1800,,,Stylish denim jacket,Original tags,None,No,Levi's,Blue,L,Male,Jackets,3,Good condition,pending,"https://example.com/img1.jpg,https://example.com/img2.jpg"`;
+// Gemini-F4_2026-11-28 END
+
+// Gemini-F3_2026-11-28
+const VALIDATION_SUMMARY_MSG = 'Please fix the highlighted errors before submitting.';
 
 export default function UploadProductView({ role, apiBasePath, redirectPath }: Props) {
   const router = useRouter();
@@ -112,14 +125,25 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
   const [removedTempImagePaths, setRemovedTempImagePaths] = useState<string[]>([]);
 
   // Form state
+  // Gemini-F4_2026-11-28 START
+  // const [f, setF] = useState({
+  //   listing_type: 'sell', title: '', gender: '', listing_type_category: '', product_type: '',
+  //   category_id: '', sub_category_id: '', orignal_brand_id: '', description: '',
+  //   color: '', used_times: '0', usage_label: 'Times Used', original_price: '', price: '', rental_deposit: '',
+  //   rental_cost: '', allow_alter_fitting: false, dispatch_address: '', dispatch_state: '',
+  //   dispatch_city: '', dispatch_pin_code: '', has_bill: false,
+  //   admin_remarks: '', status: 'pending'
+  // });
   const [f, setF] = useState({
     listing_type: 'sell', title: '', gender: '', listing_type_category: '', product_type: '',
     category_id: '', sub_category_id: '', orignal_brand_id: '', description: '',
+    inclusions: '', exclusions: '', defects_declarations: '',
     color: '', used_times: '0', usage_label: 'Times Used', original_price: '', price: '', rental_deposit: '',
     rental_cost: '', allow_alter_fitting: false, dispatch_address: '', dispatch_state: '',
     dispatch_city: '', dispatch_pin_code: '', has_bill: false,
     admin_remarks: '', status: 'pending'
   });
+  // Gemini-F4_2026-11-28 END
   const [attributeValues, setAttributeValues] = useState<Record<string, string>>({});
   const [dynamicAttributes, setDynamicAttributes] = useState<Attribute[]>([]);
 
@@ -127,6 +151,11 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
   const [obSearch, setObSearch] = useState('');
   const [obOpen, setObOpen] = useState(false);
   const [selectedOb, setSelectedOb] = useState<{ id: number; name: string } | null>(null);
+
+  // Gemini-F2_2026-11-28 START
+  const [stateIsOther, setStateIsOther] = useState(false);
+  const [cityIsOther, setCityIsOther] = useState(false);
+  // Gemini-F2_2026-11-28 END
 
   // Helper to resolve media URLs (handles both old filename-only and new prefixed paths)
   const resolveUrl = (path: string, type: 'product' | 'bill' = 'product') => {
@@ -169,6 +198,28 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
           const cId = meta.categories.find(c => c.name === product.category)?.id || '';
           const scId = meta.sub_categories.find(sc => sc.name === product.sub_category)?.id || '';
 
+          // Gemini-F2_2026-11-28 START
+          const rawDispatchState = (product.dispatch_state || '').trim();
+          const rawDispatchCity = (product.dispatch_city || '').trim();
+          const masterStates = meta.locations?.states || [];
+          const matchedMasterState = masterStates.find(
+            (s) => s.toLowerCase() === rawDispatchState.toLowerCase()
+          );
+          const editStateIsOther = Boolean(rawDispatchState) && !matchedMasterState;
+          const resolvedEditState = matchedMasterState || rawDispatchState;
+
+          const masterCitiesForState = !editStateIsOther && resolvedEditState
+            ? (meta.locations?.state_cities?.[resolvedEditState] || [])
+            : [];
+          const matchedMasterCity = masterCitiesForState.find(
+            (c) => c.toLowerCase() === rawDispatchCity.toLowerCase()
+          );
+          const editCityIsOther = Boolean(rawDispatchCity) && (!matchedMasterCity || editStateIsOther);
+          const resolvedEditCity = matchedMasterCity || rawDispatchCity;
+          setStateIsOther(editStateIsOther);
+          setCityIsOther(editCityIsOther);
+          // Gemini-F2_2026-11-28 END
+
           // Populate form with existing product data
           setF({
             listing_type: product.listing_type || 'sell',
@@ -180,6 +231,11 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
             sub_category_id: String(scId),
             orignal_brand_id: product.orignal_brand_id || '',
             description: product.description || product.condition_description || '',
+            // Gemini-F4_2026-11-28 START
+            inclusions: product.inclusions || '',
+            exclusions: product.exclusions || '',
+            defects_declarations: product.defects_declarations || '',
+            // Gemini-F4_2026-11-28 END
             color: product.color || '',
             used_times: String(product.used_times || product.times_used || '0'),
             usage_label: product.usage_label || 'Times Used',
@@ -189,8 +245,12 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
             rental_cost: String(product.rental_cost || ''),
             allow_alter_fitting: Boolean(Number(product.allow_alter_fitting)),
             dispatch_address: product.dispatch_address || '',
-            dispatch_state: product.dispatch_state || '',
-            dispatch_city: product.dispatch_city || '',
+            // Gemini-F2_2026-11-28 START
+            // dispatch_state: product.dispatch_state || '',
+            // dispatch_city: product.dispatch_city || '',
+            dispatch_state: resolvedEditState,
+            dispatch_city: resolvedEditCity,
+            // Gemini-F2_2026-11-28 END
             dispatch_pin_code: product.dispatch_pin_code || '',
             has_bill: Boolean(Number(product.has_bill)),
             admin_remarks: product.admin_remarks || '',
@@ -600,15 +660,29 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
 
     // Validate field on change
     const error = validateField(name, val);
+    // Gemini-F3_2026-11-28 START
+    // setFieldErrors(prev => {
+    //   if (error) {
+    //     return { ...prev, [name]: error };
+    //   } else {
+    //     const newErrors = { ...prev };
+    //     delete newErrors[name];
+    //     return newErrors;
+    //   }
+    // });
     setFieldErrors(prev => {
       if (error) {
         return { ...prev, [name]: error };
       } else {
         const newErrors = { ...prev };
         delete newErrors[name];
+        if (Object.keys(newErrors).length === 0) {
+          setError(cur => (cur === VALIDATION_SUMMARY_MSG ? '' : cur));
+        }
         return newErrors;
       }
     });
+    // Gemini-F3_2026-11-28 END
   };
 
   const handleImages = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -722,6 +796,25 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
 
   // Client-side validation using configured rules
   const validateField = (fieldName: string, value: any): string | null => {
+    // Gemini-F2_2026-11-28 START
+    if (fieldName === 'dispatch_state' || fieldName === 'dispatch_city') {
+      const label = fieldName === 'dispatch_state' ? 'State' : 'City';
+      const trimmed = typeof value === 'string' ? value.trim() : '';
+      if (!trimmed) return `${label} is required`;
+      if (trimmed.length < 2) return `${label} must be at least 2 characters`;
+      if (trimmed.length > 100) return `${label} must not exceed 100 characters`;
+      if (['other', 'others'].includes(trimmed.toLowerCase())) {
+        return `Please enter a valid ${label} name`;
+      }
+    }
+    // Gemini-F2_2026-11-28 END
+    // Gemini-F4_2026-11-28 START
+    if (fieldName === 'defects_declarations') {
+      const trimmed = typeof value === 'string' ? value.trim() : '';
+      if (!trimmed) return 'Any Defects / Declarations is required';
+    }
+    // Gemini-F4_2026-11-28 END
+
     if (!meta?.validation_rules) return null;
     const rule = meta.validation_rules.find(r => r.field_name === fieldName);
     if (!rule || !rule.is_active) return null;
@@ -764,7 +857,82 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
     return null;
   };
 
-  const validateForm = (): boolean => {
+  // Gemini-F3_2026-11-28 START
+  // const validateForm = (): boolean => {
+  //   const errors: Record<string, string> = {};
+  //   let isValid = true;
+  //
+  //   // Validate each field based on validation_rules
+  //   if (meta?.validation_rules) {
+  //     meta.validation_rules.forEach(rule => {
+  //       if (!rule.is_active) return;
+  //       const fieldName = rule.field_name;
+  //       const value = f[fieldName as keyof typeof f];
+  //       const error = validateField(fieldName, value);
+  //       if (error) {
+  //         errors[fieldName] = error;
+  //         isValid = false;
+  //       }
+  //     });
+  //   }
+  //
+  //   // Gemini-F2_2026-11-28 START
+  //   (['dispatch_state', 'dispatch_city'] as const).forEach((locField) => {
+  //     if (!errors[locField]) {
+  //       const locErr = validateField(locField, f[locField]);
+  //       if (locErr) {
+  //         errors[locField] = locErr;
+  //         isValid = false;
+  //       }
+  //     }
+  //   });
+  //   // Gemini-F2_2026-11-28 END
+  //
+  //   // Validate required dynamic attributes (text, number, picklist)
+  //   dynamicAttributes.forEach(attr => {
+  //     if (attr.required) {
+  //       const val = (attributeValues[attr.name] || '').trim();
+  //       if (!val) {
+  //         errors[`attr_${attr.name}`] = `${attr.name} is required`;
+  //         isValid = false;
+  //       } else if (attr.type === 'number' && isNaN(Number(val))) {
+  //         errors[`attr_${attr.name}`] = `${attr.name} must be a valid number`;
+  //         isValid = false;
+  //       }
+  //     }
+  //   });
+  //
+  //   // Validate product images (only for new products, not edit mode)
+  //   if (!isEditMode) {
+  //     const hasImages = files.length > 0;
+  //     if (!hasImages) {
+  //       errors['product_images'] = 'At least one product image is required';
+  //       isValid = false;
+  //     }
+  //   }
+  //
+  //   setFieldErrors(errors);
+  //   return isValid;
+  // };
+  //
+  // const handleSubmit = async (e: React.FormEvent) => {
+  //   e.preventDefault();
+  //   setFieldErrors({}); // Clear previous field errors
+  //
+  //   // Run client-side validation
+  //   if (!validateForm()) {
+  //     // Scroll to first error
+  //     const firstErrorField = Object.keys(fieldErrors)[0];
+  //     if (firstErrorField) {
+  //       const fieldElement = document.querySelector(`[name="${firstErrorField}"]`) as HTMLElement;
+  //       if (fieldElement) {
+  //         fieldElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  //         fieldElement.focus();
+  //       }
+  //     }
+  //     return;
+  //   }
+  const validateForm = (): { isValid: boolean; errors: Record<string, string> } => {
     const errors: Record<string, string> = {};
     let isValid = true;
 
@@ -781,6 +949,28 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
         }
       });
     }
+
+    // Gemini-F2_2026-11-28 START
+    (['dispatch_state', 'dispatch_city'] as const).forEach((locField) => {
+      if (!errors[locField]) {
+        const locErr = validateField(locField, f[locField]);
+        if (locErr) {
+          errors[locField] = locErr;
+          isValid = false;
+        }
+      }
+    });
+    // Gemini-F2_2026-11-28 END
+
+    // Gemini-F4_2026-11-28 START
+    if (!errors['defects_declarations']) {
+      const defErr = validateField('defects_declarations', f.defects_declarations);
+      if (defErr) {
+        errors['defects_declarations'] = defErr;
+        isValid = false;
+      }
+    }
+    // Gemini-F4_2026-11-28 END
 
     // Validate required dynamic attributes (text, number, picklist)
     dynamicAttributes.forEach(attr => {
@@ -806,17 +996,20 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
     }
 
     setFieldErrors(errors);
-    return isValid;
+    return { isValid, errors };
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     setFieldErrors({}); // Clear previous field errors
 
     // Run client-side validation
-    if (!validateForm()) {
+    const validation = validateForm();
+    if (!validation.isValid) {
+      setError(VALIDATION_SUMMARY_MSG);
       // Scroll to first error
-      const firstErrorField = Object.keys(fieldErrors)[0];
+      const firstErrorField = Object.keys(validation.errors)[0];
       if (firstErrorField) {
         const fieldElement = document.querySelector(`[name="${firstErrorField}"]`) as HTMLElement;
         if (fieldElement) {
@@ -826,6 +1019,7 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
       }
       return;
     }
+  // Gemini-F3_2026-11-28 END
 
     const configs = getFieldConfigs();
     // Only validate gender if it's mandatory (not hidden or optional)
@@ -1167,6 +1361,24 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
     );
   }
 
+  // Gemini-F3_2026-11-28 START
+  const errorAlert = (error || Object.keys(fieldErrors).length > 0) ? (
+    <div className="alert alert-danger mb-3 shadow-sm border-0" style={{ borderRadius: 12, background: '#fee2e2', color: '#991b1b', padding: '15px 20px' }}>
+      <div className="d-flex align-items-center mb-1">
+        <i className="bi bi-exclamation-circle-fill me-2" style={{ fontSize: '1.1rem' }}></i>
+        <span className="fw-bold">{error || VALIDATION_SUMMARY_MSG}</span>
+      </div>
+      {Object.keys(fieldErrors).length > 0 && (
+        <ul className="mb-0 mt-2 ps-3 small" style={{ listStyleType: 'disc' }}>
+          {Object.entries(fieldErrors).map(([field, msg]) => (
+            <li key={field} className="fw-medium">{msg}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  ) : null;
+  // Gemini-F3_2026-11-28 END
+
   return (
     <DashboardLayout requiredRoles={[role]}>
       <div className="container-fluid px-2 py-4 px-md-3 py-md-5">
@@ -1191,7 +1403,8 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
 
 
 
-          {error && (
+          {/* Gemini-F3_2026-11-28 START */}
+          {/* {error && (
             <div className="alert alert-danger mb-4 shadow-sm border-0" style={{ borderRadius: 12, background: '#fee2e2', color: '#991b1b', padding: '15px 20px' }}>
               <div className="d-flex align-items-center mb-1">
                 <i className="bi bi-exclamation-circle-fill me-2" style={{ fontSize: '1.1rem' }}></i>
@@ -1205,7 +1418,9 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
                 </ul>
               )}
             </div>
-          )}
+          )} */}
+          {errorAlert}
+          {/* Gemini-F3_2026-11-28 END */}
           {success && <div className="alert alert-success border-0 shadow-sm" style={{ borderRadius: 12 }}><i className="bi bi-check-circle-fill me-2"></i>{success}</div>}
 
           {isEditMode && f.status === 'rejected' && f.admin_remarks && (
@@ -1338,6 +1553,48 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
                 <div className="col-md-12"><label className="form-label" style={labelStyle}>Description <span className="text-danger">*</span></label><textarea className="form-control" style={inputStyle} name="description" rows={4} value={f.description} onChange={handleChange} />
                   {fieldErrors.description && <small className="text-danger" style={{ fontSize: '0.8rem', marginTop: '4px', display: 'block' }}>{fieldErrors.description}</small>}
                 </div>
+                {/* Gemini-F4_2026-11-28 START */}
+                <div className="col-md-6">
+                  <label className="form-label" style={labelStyle}>Inclusions <small className="text-muted">(Optional)</small></label>
+                  <textarea
+                    className="form-control"
+                    style={inputStyle}
+                    name="inclusions"
+                    rows={3}
+                    placeholder="e.g., Original box, dust bag, detachable strap, tags"
+                    value={f.inclusions}
+                    onChange={handleChange}
+                  />
+                  {fieldErrors.inclusions && <small className="text-danger" style={{ fontSize: '0.8rem', marginTop: '4px', display: 'block' }}>{fieldErrors.inclusions}</small>}
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label" style={labelStyle}>Exclusions <small className="text-muted">(Optional)</small></label>
+                  <textarea
+                    className="form-control"
+                    style={inputStyle}
+                    name="exclusions"
+                    rows={3}
+                    placeholder="e.g., Original box missing, belt/charger not included"
+                    value={f.exclusions}
+                    onChange={handleChange}
+                  />
+                  {fieldErrors.exclusions && <small className="text-danger" style={{ fontSize: '0.8rem', marginTop: '4px', display: 'block' }}>{fieldErrors.exclusions}</small>}
+                </div>
+                <div className="col-md-12">
+                  <label className="form-label" style={labelStyle}>Any Defects / Declarations <span className="text-danger">*</span></label>
+                  <textarea
+                    className={`form-control${fieldErrors.defects_declarations ? ' is-invalid' : ''}`}
+                    style={inputStyle}
+                    name="defects_declarations"
+                    rows={3}
+                    placeholder="Yes - describe any defects/declarations, or write No"
+                    value={f.defects_declarations}
+                    onChange={handleChange}
+                  />
+                  <small className="text-muted d-block mt-1">Yes - describe any defects/declarations, or write No</small>
+                  {fieldErrors.defects_declarations && <small className="text-danger" style={{ fontSize: '0.8rem', marginTop: '4px', display: 'block' }}>{fieldErrors.defects_declarations}</small>}
+                </div>
+                {/* Gemini-F4_2026-11-28 END */}
               </div>
             </div>
 
@@ -1542,12 +1799,139 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
                 <div className="col-md-12"><label className="form-label" style={labelStyle}>Dispatch From <span className="text-danger">*</span></label><textarea className="form-control" style={inputStyle} name="dispatch_address" rows={2} value={f.dispatch_address} onChange={handleChange} autoComplete="off" /><small className="text-muted">Full address from where the product will be dispatched</small>
                   {fieldErrors.dispatch_address && <small className="text-danger" style={{ fontSize: '0.8rem', marginTop: '4px', display: 'block' }}>{fieldErrors.dispatch_address}</small>}
                 </div>
+                {/* Gemini-F2_2026-11-28 START */}
+                {/*
                 <div className="col-md-4"><label className="form-label" style={labelStyle}>State <span className="text-danger">*</span></label><input className="form-control" style={inputStyle} name="dispatch_state" placeholder="e.g., Delhi" value={f.dispatch_state} onChange={handleChange} autoComplete="off" />
                   {fieldErrors.dispatch_state && <small className="text-danger" style={{ fontSize: '0.8rem', marginTop: '4px', display: 'block' }}>{fieldErrors.dispatch_state}</small>}
                 </div>
                 <div className="col-md-4"><label className="form-label" style={labelStyle}>City <span className="text-danger">*</span></label><input className="form-control" style={inputStyle} name="dispatch_city" placeholder="e.g., New Delhi" value={f.dispatch_city} onChange={handleChange} autoComplete="off" />
                   {fieldErrors.dispatch_city && <small className="text-danger" style={{ fontSize: '0.8rem', marginTop: '4px', display: 'block' }}>{fieldErrors.dispatch_city}</small>}
                 </div>
+                */}
+                <div className="col-md-4">
+                  <SearchableLocationField
+                    label="State"
+                    fieldName="dispatch_state"
+                    options={meta?.locations?.states || []}
+                    value={f.dispatch_state}
+                    isOther={stateIsOther}
+                    placeholder="Search state..."
+                    customPlaceholder="Enter state name"
+                    error={fieldErrors.dispatch_state}
+                    onSelectMaster={(val) => {
+                      const prevState = f.dispatch_state;
+                      setStateIsOther(false);
+                      const changed = prevState.trim().toLowerCase() !== val.trim().toLowerCase();
+                      if (changed) {
+                        setCityIsOther(false);
+                      }
+                      setF(prev => ({
+                        ...prev,
+                        dispatch_state: val,
+                        dispatch_city: changed ? '' : prev.dispatch_city,
+                      }));
+                      setFieldErrors(prev => {
+                        const next = { ...prev };
+                        delete next.dispatch_state;
+                        if (changed) delete next.dispatch_city;
+                        return next;
+                      });
+                    }}
+                    onSelectOther={() => {
+                      setStateIsOther(true);
+                      setCityIsOther(true);
+                      setF(prev => ({
+                        ...prev,
+                        dispatch_state: '',
+                        dispatch_city: '',
+                      }));
+                      setFieldErrors(prev => {
+                        const next = { ...prev };
+                        delete next.dispatch_state;
+                        delete next.dispatch_city;
+                        return next;
+                      });
+                    }}
+                    onClear={() => {
+                      setStateIsOther(false);
+                      setCityIsOther(false);
+                      setF(prev => ({ ...prev, dispatch_state: '', dispatch_city: '' }));
+                      setFieldErrors(prev => {
+                        const next = { ...prev };
+                        const err = validateField('dispatch_state', '');
+                        if (err) next.dispatch_state = err;
+                        delete next.dispatch_city;
+                        return next;
+                      });
+                    }}
+                    onCustomChange={(val) => {
+                      setF(prev => ({ ...prev, dispatch_state: val }));
+                      const err = validateField('dispatch_state', val);
+                      setFieldErrors(prev => {
+                        const next = { ...prev };
+                        if (err) next.dispatch_state = err;
+                        else delete next.dispatch_state;
+                        return next;
+                      });
+                    }}
+                  />
+                </div>
+                <div className="col-md-4">
+                  <SearchableLocationField
+                    label="City"
+                    fieldName="dispatch_city"
+                    options={
+                      !stateIsOther && f.dispatch_state
+                        ? (meta?.locations?.state_cities?.[f.dispatch_state] || [])
+                        : []
+                    }
+                    value={f.dispatch_city}
+                    isOther={cityIsOther}
+                    disabled={!f.dispatch_state && !stateIsOther}
+                    placeholder={!f.dispatch_state && !stateIsOther ? 'Select State first' : 'Search city...'}
+                    customPlaceholder="Enter city name"
+                    error={fieldErrors.dispatch_city}
+                    onSelectMaster={(val) => {
+                      setCityIsOther(false);
+                      setF(prev => ({ ...prev, dispatch_city: val }));
+                      setFieldErrors(prev => {
+                        const next = { ...prev };
+                        delete next.dispatch_city;
+                        return next;
+                      });
+                    }}
+                    onSelectOther={() => {
+                      setCityIsOther(true);
+                      setF(prev => ({ ...prev, dispatch_city: '' }));
+                      setFieldErrors(prev => {
+                        const next = { ...prev };
+                        delete next.dispatch_city;
+                        return next;
+                      });
+                    }}
+                    onClear={() => {
+                      setCityIsOther(false);
+                      setF(prev => ({ ...prev, dispatch_city: '' }));
+                      setFieldErrors(prev => {
+                        const next = { ...prev };
+                        const err = validateField('dispatch_city', '');
+                        if (err) next.dispatch_city = err;
+                        return next;
+                      });
+                    }}
+                    onCustomChange={(val) => {
+                      setF(prev => ({ ...prev, dispatch_city: val }));
+                      const err = validateField('dispatch_city', val);
+                      setFieldErrors(prev => {
+                        const next = { ...prev };
+                        if (err) next.dispatch_city = err;
+                        else delete next.dispatch_city;
+                        return next;
+                      });
+                    }}
+                  />
+                </div>
+                {/* Gemini-F2_2026-11-28 END */}
                 <div className="col-md-4"><label className="form-label" style={labelStyle}>PIN Code <span className="text-danger">*</span></label><input className="form-control" style={inputStyle} name="dispatch_pin_code" pattern="[0-9]{6}" maxLength={6} placeholder="e.g., 110034" value={f.dispatch_pin_code} onChange={handleChange} autoComplete="off" /><small className="text-muted">6-digit pin code</small>
                   {fieldErrors.dispatch_pin_code && <small className="text-danger" style={{ fontSize: '0.8rem', marginTop: '4px', display: 'block' }}>{fieldErrors.dispatch_pin_code}</small>}
                 </div>
@@ -1621,6 +2005,9 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
               )}
             </div>
 
+            {/* Gemini-F3_2026-11-28 START */}
+            {errorAlert}
+            {/* Gemini-F3_2026-11-28 END */}
             {/* ── Submit ── */}
             <div className="d-grid gap-2">
               <button type="submit" className="btn btn-lg sa-filter-btn" style={{ ...btnYellow, opacity: (submitting || success) ? 0.7 : 1, cursor: (submitting || success) ? 'not-allowed' : 'pointer' }} disabled={submitting || !!success}>
@@ -1639,3 +2026,241 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
     </DashboardLayout>
   );
 }
+
+// Gemini-F2_2026-11-28 START
+interface SearchableLocationFieldProps {
+  label: string;
+  fieldName: string;
+  options: string[];
+  value: string;
+  isOther: boolean;
+  disabled?: boolean;
+  placeholder: string;
+  customPlaceholder: string;
+  error?: string;
+  onSelectMaster: (value: string) => void;
+  onSelectOther: () => void;
+  onClear: () => void;
+  onCustomChange: (value: string) => void;
+}
+
+function SearchableLocationField({
+  label,
+  fieldName,
+  options,
+  value,
+  isOther,
+  disabled = false,
+  placeholder,
+  customPlaceholder,
+  error,
+  onSelectMaster,
+  onSelectOther,
+  onClear,
+  onCustomChange,
+}: SearchableLocationFieldProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const customInputRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setQuery('');
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const q = query.trim().toLowerCase();
+  const filteredOptions = (() => {
+    if (!q) return options;
+    const startsWith: string[] = [];
+    const contains: string[] = [];
+    for (const opt of options) {
+      const lower = opt.toLowerCase();
+      if (lower.startsWith(q)) startsWith.push(opt);
+      else if (lower.includes(q)) contains.push(opt);
+    }
+    return [...startsWith, ...contains];
+  })();
+
+  const displayValue = open
+    ? query
+    : (isOther ? 'Others' : value);
+
+  return (
+    <div ref={containerRef} style={{ position: 'relative' }}>
+      <label className="form-label" style={labelStyle}>
+        {label} <span className="text-danger">*</span>
+      </label>
+      <div className="input-group">
+        <span className="input-group-text bg-white border-end-0">
+          <i className="bi bi-search text-muted"></i>
+        </span>
+        <input
+          type="text"
+          className={`form-control border-start-0 border-end-0${error && !isOther ? ' is-invalid' : ''}`}
+          style={inputStyle}
+          name={!isOther ? fieldName : undefined}
+          placeholder={placeholder}
+          disabled={disabled}
+          value={displayValue}
+          autoComplete="off"
+          onFocus={() => {
+            if (disabled) return;
+            setQuery('');
+            setOpen(true);
+          }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (!open) setOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setOpen(false);
+              setQuery('');
+            }
+          }}
+        />
+        {(value || isOther) && !disabled && (
+          <button
+            type="button"
+            className="input-group-text bg-white border-start-0 border-end-0 text-muted"
+            title={`Clear ${label}`}
+            onClick={() => {
+              setOpen(false);
+              setQuery('');
+              onClear();
+            }}
+          >
+            <i className="bi bi-x"></i>
+          </button>
+        )}
+        <button
+          type="button"
+          className="input-group-text bg-white border-start-0 text-muted"
+          disabled={disabled}
+          aria-label={`Toggle ${label} dropdown`}
+          onClick={() => {
+            if (disabled) return;
+            setOpen((prev) => {
+              const next = !prev;
+              if (next) setQuery('');
+              return next;
+            });
+          }}
+        >
+          <i className={`bi bi-chevron-${open ? 'up' : 'down'} small`}></i>
+        </button>
+      </div>
+
+      {open && !disabled && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '100%',
+            left: 0,
+            right: 0,
+            background: '#fff',
+            border: '1px solid #ced4da',
+            borderTop: 'none',
+            borderRadius: '0 0 8px 8px',
+            zIndex: 1055,
+            maxHeight: 240,
+            overflowY: 'auto',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+          }}
+        >
+          {filteredOptions.slice(0, 100).map((opt) => {
+            const isSelected = !isOther && opt.toLowerCase() === value.trim().toLowerCase();
+            return (
+              <div
+                key={opt}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  setOpen(false);
+                  setQuery('');
+                  onSelectMaster(opt);
+                }}
+                style={{
+                  padding: '8px 12px',
+                  cursor: 'pointer',
+                  fontSize: '0.85rem',
+                  fontWeight: isSelected ? 700 : 500,
+                  background: isSelected ? '#fff8e1' : '#fff',
+                  color: '#333',
+                  borderBottom: '1px solid #f1f3f5',
+                }}
+                onMouseEnter={(e) => {
+                  if (!isSelected) e.currentTarget.style.background = '#f8f9fa';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = isSelected ? '#fff8e1' : '#fff';
+                }}
+              >
+                {opt}
+              </div>
+            );
+          })}
+          {filteredOptions.length > 100 && (
+            <div className="text-center text-muted py-1 px-2" style={{ fontSize: '0.75rem', background: '#f8f9fa' }}>
+              Showing first 100 of {filteredOptions.length} — type alphabets to narrow results
+            </div>
+          )}
+          {filteredOptions.length === 0 && (
+            <div className="text-center text-muted py-2 px-3 small">
+              No matching {label.toLowerCase()} found
+            </div>
+          )}
+          <div
+            onMouseDown={(e) => {
+              e.preventDefault();
+              setOpen(false);
+              setQuery('');
+              onSelectOther();
+              setTimeout(() => customInputRef.current?.focus(), 0);
+            }}
+            style={{
+              position: 'sticky',
+              bottom: 0,
+              padding: '9px 12px',
+              cursor: 'pointer',
+              fontSize: '0.85rem',
+              fontWeight: 700,
+              color: '#92400e',
+              background: '#fffbeb',
+              borderTop: '1px solid #fcd34d',
+            }}
+          >
+            + Others (Enter custom {label.toLowerCase()})
+          </div>
+        </div>
+      )}
+
+      {isOther && (
+        <input
+          ref={customInputRef}
+          type="text"
+          className={`form-control mt-2${error ? ' is-invalid' : ''}`}
+          style={inputStyle}
+          name={fieldName}
+          placeholder={customPlaceholder}
+          value={value}
+          onChange={(e) => onCustomChange(e.target.value)}
+          autoComplete="off"
+        />
+      )}
+
+      {error && (
+        <small className="text-danger" style={{ fontSize: '0.8rem', marginTop: '4px', display: 'block' }}>
+          {error}
+        </small>
+      )}
+    </div>
+  );
+}
+// Gemini-F2_2026-11-28 END

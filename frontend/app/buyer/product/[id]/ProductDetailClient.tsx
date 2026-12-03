@@ -18,6 +18,11 @@ interface Product {
   product_number?: string;
   title: string;
   description: string;
+  // Gemini-F4_2026-11-28 START
+  inclusions?: string;
+  exclusions?: string;
+  defects_declarations?: string;
+  // Gemini-F4_2026-11-28 END
   listing_type: string;
   original_price: string;
   selling_price: string;
@@ -896,6 +901,43 @@ export default function ProductDetailClient({ product, images, similarProducts =
                 })() : (
                   <p style={{ color: '#6b7280', lineHeight: 1.8, fontSize: 16 }}>No description available.</p>
                 )}
+
+                {/* Gemini-F4_2026-11-28 START */}
+                {(product.inclusions || product.exclusions || product.defects_declarations) && (
+                  <div style={{ marginTop: 28, display: 'grid', gap: 16 }}>
+                    {product.inclusions && (
+                      <div style={{ padding: '16px 20px', borderRadius: 12, background: '#f8fafc', border: '1px solid #e5e7eb' }}>
+                        <h4 style={{ fontSize: 15, fontWeight: 700, color: '#111827', marginBottom: 6, fontFamily: "'Maven Pro', sans-serif" }}>
+                          Inclusions
+                        </h4>
+                        <p style={{ color: '#4b5563', lineHeight: 1.7, fontSize: 15, margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                          {product.inclusions}
+                        </p>
+                      </div>
+                    )}
+                    {product.exclusions && (
+                      <div style={{ padding: '16px 20px', borderRadius: 12, background: '#f8fafc', border: '1px solid #e5e7eb' }}>
+                        <h4 style={{ fontSize: 15, fontWeight: 700, color: '#111827', marginBottom: 6, fontFamily: "'Maven Pro', sans-serif" }}>
+                          Exclusions
+                        </h4>
+                        <p style={{ color: '#4b5563', lineHeight: 1.7, fontSize: 15, margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                          {product.exclusions}
+                        </p>
+                      </div>
+                    )}
+                    {product.defects_declarations && (
+                      <div style={{ padding: '16px 20px', borderRadius: 12, background: '#fffbeb', border: '1px solid #fde68a' }}>
+                        <h4 style={{ fontSize: 15, fontWeight: 700, color: '#92400e', marginBottom: 6, fontFamily: "'Maven Pro', sans-serif" }}>
+                          Any Defects / Declarations
+                        </h4>
+                        <p style={{ color: '#78350f', lineHeight: 1.7, fontSize: 15, margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                          {product.defects_declarations}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {/* Gemini-F4_2026-11-28 END */}
               </div>
             )}
             {/*Namrata 21st Sep-BugUI.15 Start*/}

@@ -26,6 +26,11 @@ class ProductModel extends Model
         'product_type',
         'title',
         'description',
+        // Gemini-F4_2026-11-28 START
+        'inclusions',
+        'exclusions',
+        'defects_declarations',
+        // Gemini-F4_2026-11-28 END
         'category',
         'category_ids',
         'sub_category',

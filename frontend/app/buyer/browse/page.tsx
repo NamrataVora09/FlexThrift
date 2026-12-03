@@ -86,6 +86,13 @@ interface FilterOptions {
   genders: Array<{ id: number; name: string }>;
   sizes: string[];
   price_range: { min_price: number; max_price: number };
+  // Gemini-F1_2026-11-28 START
+  deal_types?: Array<{ value: string; label: string }>;
+  locations?: {
+    states: string[];
+    state_cities: Record<string, string[]>;
+  };
+  // Gemini-F1_2026-11-28 END
 }
 
 interface DynamicAttribute {
@@ -103,6 +110,11 @@ interface BrowseData {
 }
 
 interface ActiveFilters {
+  // Gemini-F1_2026-11-28 START
+  dealTypes: string[];
+  states: string[];
+  cities: string[];
+  // Gemini-F1_2026-11-28 END
   minPrice: string;
   maxPrice: string;
   productTypeIds: string[];   // product_types.id values (e.g. Shirt, Jeans)
@@ -127,10 +139,17 @@ function getAuthHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// Gemini-F1_2026-11-28 START
+// const emptyFilters: ActiveFilters = {
+//   minPrice: '', maxPrice: '', productTypeIds: [], categoryIds: [], subCategoryIds: [],
+//   brandIds: [], originalBrandIds: [], colors: [], sizes: [], genders: [], condition: '', specs: {},
+// };
 const emptyFilters: ActiveFilters = {
+  dealTypes: [], states: [], cities: [],
   minPrice: '', maxPrice: '', productTypeIds: [], categoryIds: [], subCategoryIds: [],
   brandIds: [], originalBrandIds: [], colors: [], sizes: [], genders: [], condition: '', specs: {},
 };
+// Gemini-F1_2026-11-28 END
 
 // Parse a JSON-array string stored in DB (e.g. '["8","9"]') → string[]
 function parseTaxIds(val: string | null | undefined): string[] {
@@ -143,7 +162,33 @@ function filtersFromParams(sp: URLSearchParams): ActiveFilters {
     const val = sp.get(key) || sp.get(key + '_id');
     return val ? val.split(',').filter(Boolean) : [];
   };
+  // Gemini-F1_2026-11-28 START
+  const rawDealTypes = (sp.get('deal_type') || '')
+    .split(',')
+    .map(v => v.trim().toLowerCase())
+    .filter(v => v === 'sell' || v === 'rent');
+  const rawLt = (sp.get('listing_type') || '').trim().toLowerCase();
+  const dealTypes = rawDealTypes.length > 0
+    ? Array.from(new Set(rawDealTypes))
+    : ((rawLt === 'sell' || rawLt === 'rent') ? [rawLt] : []);
+  // return {
+  //   minPrice: sp.get('min_price') || '',
+  //   maxPrice: sp.get('max_price') || '',
+  //   productTypeIds: (sp.get('product_type_id') || '').split(',').filter(Boolean),
+  //   categoryIds: getArr('category'),
+  //   subCategoryIds: getArr('sub_category'),
+  //   brandIds: getArr('brand'),
+  //   originalBrandIds: getArr('original_brand'),
+  //   colors: getArr('color'),
+  //   sizes: getArr('size'),
+  //   genders: getArr('gender'),
+  //   condition: sp.get('condition') || '',
+  //   specs: (() => { try { return JSON.parse(sp.get('specs') || '{}'); } catch { return {}; } })(),
+  // };
   return {
+    dealTypes,
+    states: getArr('state'),
+    cities: getArr('city'),
     minPrice: sp.get('min_price') || '',
     maxPrice: sp.get('max_price') || '',
     productTypeIds: (sp.get('product_type_id') || '').split(',').filter(Boolean),
@@ -157,6 +202,7 @@ function filtersFromParams(sp: URLSearchParams): ActiveFilters {
     condition: sp.get('condition') || '',
     specs: (() => { try { return JSON.parse(sp.get('specs') || '{}'); } catch { return {}; } })(),
   };
+  // Gemini-F1_2026-11-28 END
 }
 
 function getProductPrice(p: Product): number {
@@ -176,7 +222,13 @@ export default function BrowsePage() {
   const taxonomyRef = useRef<TaxonomyData | null>(null);
 
   const [search, setSearch] = useState(searchParams.get('search') || '');
-  const [activeType, setActiveType] = useState(searchParams.get('listing_type') || '');
+  // Gemini-F1_2026-11-28 START
+  // const [activeType, setActiveType] = useState(searchParams.get('listing_type') || '');
+  const [activeType, setActiveType] = useState(() => {
+    const lt = searchParams.get('listing_type') || '';
+    return ['sell', 'rent'].includes(lt.toLowerCase()) ? '' : lt;
+  });
+  // Gemini-F1_2026-11-28 END
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [cartUpdated, setCartUpdated] = useState(0);
@@ -211,7 +263,10 @@ export default function BrowsePage() {
   }, []);
   const [dynamicAttrs, setDynamicAttrs] = useState<DynamicAttribute[]>([]);
   const [modalConfig, setModalConfig] = useState<{
-    type: 'brand' | 'color' | 'spec' | 'category' | 'productType' | 'subCategory' | 'size' | 'gender';
+    // Gemini-F1_2026-11-28 START
+    // type: 'brand' | 'color' | 'spec' | 'category' | 'productType' | 'subCategory' | 'size' | 'gender';
+    type: 'brand' | 'color' | 'spec' | 'category' | 'productType' | 'subCategory' | 'size' | 'gender' | 'state' | 'city';
+    // Gemini-F1_2026-11-28 END
     title: string;
     items: Array<{ id: string | number; name: string }>;
     selectedIds: string[];
@@ -440,6 +495,11 @@ export default function BrowsePage() {
     const p = new URLSearchParams();
     if (type) p.set('listing_type', type);
     if (s) p.set('search', s);
+    // Gemini-F1_2026-11-28 START
+    if (f.dealTypes.length) p.set('deal_type', f.dealTypes.join(','));
+    if (f.states.length) p.set('state', f.states.join(','));
+    if (f.cities.length) p.set('city', f.cities.join(','));
+    // Gemini-F1_2026-11-28 END
     if (f.minPrice) p.set('min_price', f.minPrice);
     if (f.maxPrice) p.set('max_price', f.maxPrice);
     if (f.productTypeIds.length) p.set('product_type_id', f.productTypeIds.join(','));
@@ -513,7 +573,11 @@ export default function BrowsePage() {
 
   useEffect(() => {
     const s = searchParams.get('search') || '';
-    const t = searchParams.get('listing_type') || '';
+    // Gemini-F1_2026-11-28 START
+    // const t = searchParams.get('listing_type') || '';
+    const rawLt = searchParams.get('listing_type') || '';
+    const t = ['sell', 'rent'].includes(rawLt.toLowerCase()) ? '' : rawLt;
+    // Gemini-F1_2026-11-28 END
     const f = filtersFromParams(searchParams as unknown as URLSearchParams);
     setSearch(s);
     setActiveType(t);
@@ -561,6 +625,16 @@ export default function BrowsePage() {
       if (key === 'productTypeIds') { next.categoryIds = []; next.subCategoryIds = []; next.specs = {}; }
       if (key === 'categoryIds') { next.subCategoryIds = []; next.specs = {}; }
       if (key === 'subCategoryIds') { next.specs = {}; }
+      // Gemini-F1_2026-11-28 START
+      if (key === 'states' && Array.isArray(next.states) && next.states.length > 0 && filterOptions?.locations?.state_cities) {
+        const allowed = new Set<string>();
+        next.states.forEach((st) => {
+          const list = filterOptions.locations?.state_cities?.[st] || [];
+          list.forEach((ct) => allowed.add(ct.toLowerCase()));
+        });
+        next.cities = next.cities.filter((ct) => allowed.has(ct.toLowerCase()));
+      }
+      // Gemini-F1_2026-11-28 END
       setPage(1);
       navigate(activeType, search, next);
       return next;
@@ -623,6 +697,17 @@ export default function BrowsePage() {
 
   // ── Active filter chips ───────────────────────────────────────────────────
   const activeChips: { label: string; key: string; val?: string }[] = [];
+  // Gemini-F1_2026-11-28 START
+  filters.dealTypes.forEach(dt => {
+    activeChips.push({ label: dt === 'sell' ? 'Sell' : 'Rent', key: 'dealTypes', val: dt });
+  });
+  filters.states.forEach(st => {
+    activeChips.push({ label: `State: ${st}`, key: 'states', val: st });
+  });
+  filters.cities.forEach(ct => {
+    activeChips.push({ label: `City: ${ct}`, key: 'cities', val: ct });
+  });
+  // Gemini-F1_2026-11-28 END
   if (filters.minPrice || filters.maxPrice) {
     activeChips.push({ label: `₹${filters.minPrice || '0'} – ₹${filters.maxPrice || '∞'}`, key: 'price' });
   }
@@ -1048,7 +1133,8 @@ export default function BrowsePage() {
             {/* ===== SIDEBAR (desktop) ===== */}
             <aside className="em-sidebar-desk" style={{ width: 256, flexShrink: 0 }}>
               <div style={{ position: 'sticky', top: 132, maxHeight: 'calc(100vh - 150px)', overflowY: 'auto', overflowX: 'hidden', paddingRight: 6 }} className="em-sidebar-scroll">
-                <EliteSidebar
+                {/* Gemini-B2_2026-11-28 START */}
+                {/* <EliteSidebar
                   filters={filters}
                   priceInput={priceInput}
                   setPriceInput={setPriceInput}
@@ -1066,7 +1152,28 @@ export default function BrowsePage() {
                   listingTypes={listingTypes}
                   activeType={activeType}
                   onTypeChange={handleTypeClick}
+                /> */}
+                <EliteSidebar
+                  filters={filters}
+                  priceInput={priceInput}
+                  setPriceInput={setPriceInput}
+                  filterOptions={filterOptions}
+                  dynamicAttrs={dynamicAttrs}
+                  visibleProductTypes={visibleProductTypes}
+                  sidebarCategories={sidebarCategories}
+                  sidebarSubCategories={sidebarSubCategories}
+                  setFilter={setFilter}
+                  onClearLocation={(k) => removeFilter(k)}
+                  setSpecFilter={setSpecFilter}
+                  applyPriceFilter={applyPriceFilter}
+                  clearAllFilters={clearAllFilters}
+                  activeChips={activeChips}
+                  onShowMore={(cfg) => setModalConfig(cfg as any)}
+                  listingTypes={listingTypes}
+                  activeType={activeType}
+                  onTypeChange={handleTypeClick}
                 />
+                {/* Gemini-B2_2026-11-28 END */}
 
 
               </div>
@@ -1556,7 +1663,8 @@ export default function BrowsePage() {
             </h5>
             <button style={{ background: 'none', border: 'none', fontSize: '1.4rem', cursor: 'pointer', color: '#0c0f0f' }} onClick={() => setShowFilters(false)}>×</button>
           </div>
-          <EliteSidebar
+          {/* Gemini-B2_2026-11-28 START */}
+          {/* <EliteSidebar
             filters={filters}
             priceInput={priceInput}
             setPriceInput={setPriceInput}
@@ -1574,7 +1682,28 @@ export default function BrowsePage() {
             listingTypes={listingTypes}
             activeType={activeType}
             onTypeChange={handleTypeClick}
+          /> */}
+          <EliteSidebar
+            filters={filters}
+            priceInput={priceInput}
+            setPriceInput={setPriceInput}
+            filterOptions={filterOptions}
+            dynamicAttrs={dynamicAttrs}
+            visibleProductTypes={visibleProductTypes}
+            sidebarCategories={sidebarCategories}
+            sidebarSubCategories={sidebarSubCategories}
+            setFilter={setFilter}
+            onClearLocation={(k) => removeFilter(k)}
+            setSpecFilter={setSpecFilter}
+            applyPriceFilter={applyPriceFilter}
+            clearAllFilters={clearAllFilters}
+            activeChips={activeChips}
+            onShowMore={(cfg) => setModalConfig(cfg as any)}
+            listingTypes={listingTypes}
+            activeType={activeType}
+            onTypeChange={handleTypeClick}
           />
+          {/* Gemini-B2_2026-11-28 END */}
         </div>
 
         {/* Footer Ad Banner */}
@@ -1596,6 +1725,10 @@ export default function BrowsePage() {
             else if (modalConfig.type === 'subCategory') setFilter('subCategoryIds', id);
             else if (modalConfig.type === 'size') setFilter('sizes', id);
             else if (modalConfig.type === 'gender') setFilter('genders', id);
+            // Gemini-F1_2026-11-28 START
+            else if (modalConfig.type === 'state') setFilter('states', id);
+            else if (modalConfig.type === 'city') setFilter('cities', id);
+            // Gemini-F1_2026-11-28 END
             setModalConfig(prev => {
               if (!prev) return null;
               const isSelected = prev.selectedIds.includes(id);
@@ -1626,14 +1759,25 @@ function FilterModal({
   const [search, setSearch] = useState('');
   const [activeLetter, setActiveLetter] = useState('');
 
+  // Gemini-F1_2026-11-28 START
+  // const filtered = items.filter(item =>
+  //   item.name.toLowerCase().includes(search.toLowerCase()) &&
+  //   (activeLetter ? item.name.toUpperCase().startsWith(activeLetter) : true)
+  // );
+  const qLower = search.trim().toLowerCase();
   const filtered = items.filter(item =>
-    item.name.toLowerCase().includes(search.toLowerCase()) &&
+    item.name.toLowerCase().includes(qLower) &&
     (activeLetter ? item.name.toUpperCase().startsWith(activeLetter) : true)
   );
+  const displayFiltered = filtered.slice(0, 250);
+  // Gemini-F1_2026-11-28 END
 
   const alphabet = ['All', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
 
-  const grouped = filtered.reduce((acc, item) => {
+  // Gemini-F1_2026-11-28 START
+  // const grouped = filtered.reduce((acc, item) => {
+  const grouped = displayFiltered.reduce((acc, item) => {
+  // Gemini-F1_2026-11-28 END
     const first = item.name.charAt(0).toUpperCase();
     const group = /[A-Z]/.test(first) ? first : '#';
     if (!acc[group]) acc[group] = [];
@@ -1699,6 +1843,13 @@ function FilterModal({
               No results found
             </div>
           )}
+          {/* Gemini-F1_2026-11-28 START */}
+          {filtered.length > 250 && (
+            <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '8px 12px', color: '#5a5c5c', fontSize: '0.78rem' }}>
+              Showing first 250 of {filtered.length} — use search or A–Z letters above to narrow results
+            </div>
+          )}
+          {/* Gemini-F1_2026-11-28 END */}
         </div>
       </div>
     </div>
@@ -1967,33 +2118,32 @@ interface EliteSidebarProps {
   applyPriceFilter: () => void;
   clearAllFilters: () => void;
   activeChips: { label: string; key: string }[];
-  onShowMore: (config: { type: 'brand' | 'color' | 'spec' | 'category' | 'productType' | 'subCategory' | 'size' | 'gender'; title: string; items: any[]; selectedIds: string[]; specKey?: string }) => void;
+  // Gemini-F1_2026-11-28 START
+  // onShowMore: (config: { type: 'brand' | 'color' | 'spec' | 'category' | 'productType' | 'subCategory' | 'size' | 'gender'; title: string; items: any[]; selectedIds: string[]; specKey?: string }) => void;
+  onShowMore: (config: { type: 'brand' | 'color' | 'spec' | 'category' | 'productType' | 'subCategory' | 'size' | 'gender' | 'state' | 'city'; title: string; items: any[]; selectedIds: string[]; specKey?: string }) => void;
+  // Gemini-F1_2026-11-28 END
+  // Gemini-B2_2026-11-28
+  onClearLocation?: (key: 'states' | 'cities') => void;
   listingTypes: ListingType[];
   activeType: string;
   onTypeChange: (type: string) => void;
 }
 
-function EliteSidebar({
-  filters, priceInput, setPriceInput, filterOptions, dynamicAttrs,
-  visibleProductTypes, sidebarCategories, sidebarSubCategories,
-  setFilter, setSpecFilter, applyPriceFilter,
-  clearAllFilters, activeChips, onShowMore, listingTypes = [], activeType, onTypeChange,
-}: EliteSidebarProps) {
-  const [open, setOpen] = useState<Record<string, boolean>>({
-    listingType: true, productType: true, category: true, subCategory: true,
-    gender: true, color: true, brand: true, originalBrand: true, price: true, size: false,
-  });
-  const toggle = (k: string) => setOpen(p => ({ ...p, [k]: !p[k] }));
-
-  const [sectionSearch, setSectionSearch] = useState<Record<string, string>>({});
-  const setSSearch = (section: string, val: string) => setSectionSearch(p => ({ ...p, [section]: val }));
-  const getSSearch = (section: string) => sectionSearch[section] || '';
-
-  const SectionTitle = ({ id, label, count }: { id: string; label: string; count?: number }) => (
+// Gemini-B1_2026-11-28 START
+function SidebarSectionTitle({
+  id, label, count, isOpen, onToggle,
+}: {
+  id: string;
+  label: string;
+  count?: number;
+  isOpen: boolean;
+  onToggle: (id: string) => void;
+}) {
+  return (
     <div
       className="em-filter-title"
-      onClick={() => toggle(id)}
-      style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: open[id] ? 10 : 0 }}
+      onClick={() => onToggle(id)}
+      style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: isOpen ? 10 : 0 }}
     >
       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         {label}
@@ -2002,63 +2152,456 @@ function EliteSidebar({
         )}
       </span>
       <span className="material-symbols-outlined" style={{ fontSize: 16, color: '#5a5c5c', fontVariationSettings: "'FILL' 0, 'wght' 400" }}>
-        {open[id] ? 'expand_less' : 'expand_more'}
+        {isOpen ? 'expand_less' : 'expand_more'}
       </span>
     </div>
   );
+}
 
-  const InlineSearch = ({ section, placeholder }: { section: string; placeholder: string }) => (
+function SidebarInlineSearch({
+  placeholder, value, onChange, onClear,
+}: {
+  placeholder: string;
+  value: string;
+  onChange: (val: string) => void;
+  onClear: () => void;
+}) {
+  return (
     <div style={{ position: 'relative', marginBottom: 10 }}>
       <span className="material-symbols-outlined" style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', fontSize: 14, color: '#acadad', pointerEvents: 'none' }}>search</span>
       <input
         type="text"
         placeholder={placeholder}
-        value={getSSearch(section)}
-        onChange={e => setSSearch(section, e.target.value)}
+        value={value}
+        onChange={e => onChange(e.target.value)}
         onClick={e => e.stopPropagation()}
-        style={{ width: '100%', border: '1px solid #e7e8e8', borderRadius: 8, padding: '6px 10px 6px 28px', fontSize: '0.8rem', outline: 'none', fontFamily: 'Inter, sans-serif', color: '#2d2f2f', background: '#fafafa' }}
+        style={{ width: '100%', border: '1px solid #e7e8e8', borderRadius: 8, padding: '6px 24px 6px 28px', fontSize: '0.8rem', outline: 'none', fontFamily: 'Inter, sans-serif', color: '#2d2f2f', background: '#fafafa' }}
         onFocus={e => { e.currentTarget.style.borderColor = '#FFC107'; }}
         onBlur={e => { e.currentTarget.style.borderColor = '#e7e8e8'; }}
       />
-      {getSSearch(section) && (
-        <button onClick={() => setSSearch(section, '')} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#acadad', fontSize: 14, padding: 0, lineHeight: 1 }}>×</button>
+      {value && (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onClear(); }}
+          style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#acadad', fontSize: 14, padding: 0, lineHeight: 1 }}
+        >
+          ×
+        </button>
       )}
     </div>
   );
+}
 
-  const CheckboxGroup = ({
-    items, activeVals, onSelect, onShowMore: onMore,
-  }: {
-    items: Array<{ value: string; label: string }>;
-    activeVals: string[];
-    onSelect: (v: string) => void;
-    onShowMore?: () => void;
-  }) => {
-    const displayItems = items.slice(0, 8);
-    const remaining = items.length - 8;
-    return (
-      <div>
-        {displayItems.map(item => (
-          <div key={item.value} className="em-checkbox-item" onClick={() => onSelect(item.value)}>
-            <div className={`em-checkbox ${activeVals.includes(item.value) ? 'active' : ''}`}>
-              {activeVals.includes(item.value) && <div className="em-checkbox-inner" />}
-            </div>
-            <span className={`em-label-text ${activeVals.includes(item.value) ? 'active' : ''}`}>{item.label}</span>
+function SidebarCheckboxGroup({
+  items, activeVals, onSelect, onShowMore: onMore,
+}: {
+  items: Array<{ value: string; label: string }>;
+  activeVals: string[];
+  onSelect: (v: string) => void;
+  onShowMore?: () => void;
+}) {
+  const displayItems = items.slice(0, 8);
+  const remaining = items.length - 8;
+  return (
+    <div>
+      {displayItems.map(item => (
+        <div key={item.value} className="em-checkbox-item" onClick={() => onSelect(item.value)}>
+          <div className={`em-checkbox ${activeVals.includes(item.value) ? 'active' : ''}`}>
+            {activeVals.includes(item.value) && <div className="em-checkbox-inner" />}
           </div>
-        ))}
-        {onMore && remaining > 0 && (
-          <button className="em-more-link" onClick={(e) => { e.stopPropagation(); onMore(); }}>
-            + {remaining} more
+          <span className={`em-label-text ${activeVals.includes(item.value) ? 'active' : ''}`}>{item.label}</span>
+        </div>
+      ))}
+      {onMore && remaining > 0 && (
+        <button className="em-more-link" onClick={(e) => { e.stopPropagation(); onMore(); }}>
+          + {remaining} more
+        </button>
+      )}
+    </div>
+  );
+}
+// Gemini-B1_2026-11-28 END
+
+// Gemini-B2_2026-11-28 START
+function LocationFilterPicklist({
+  placeholder,
+  options,
+  selectedValues,
+  onToggleOption,
+  onClearAll,
+}: {
+  placeholder: string;
+  options: string[];
+  selectedValues: string[];
+  onToggleOption: (val: string) => void;
+  onClearAll: () => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+        setQuery('');
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const q = query.trim().toLowerCase();
+  const filteredOptions = (() => {
+    if (!q) return options;
+    const startsWith: string[] = [];
+    const contains: string[] = [];
+    for (const opt of options) {
+      const lower = opt.toLowerCase();
+      if (lower.startsWith(q)) startsWith.push(opt);
+      else if (lower.includes(q)) contains.push(opt);
+    }
+    return [...startsWith, ...contains];
+  })();
+
+  const closedLabel = selectedValues.length === 1
+    ? selectedValues[0]
+    : (selectedValues.length > 1 ? `${selectedValues.length} selected` : '');
+
+  const visibleOptions = filteredOptions.slice(0, 200);
+
+  return (
+    <div ref={containerRef} style={{ position: 'relative' }}>
+      <div style={{ position: 'relative' }}>
+        <span
+          className="material-symbols-outlined"
+          style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', fontSize: 14, color: '#acadad', pointerEvents: 'none' }}
+        >
+          search
+        </span>
+        <input
+          type="text"
+          placeholder={placeholder}
+          value={isOpen ? query : closedLabel}
+          autoComplete="off"
+          onFocus={(e) => {
+            setQuery('');
+            setIsOpen(true);
+            e.currentTarget.style.borderColor = '#FFC107';
+          }}
+          onBlur={(e) => {
+            e.currentTarget.style.borderColor = '#e7e8e8';
+          }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (!isOpen) setIsOpen(true);
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!isOpen) {
+              setQuery('');
+              setIsOpen(true);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setIsOpen(false);
+              setQuery('');
+            }
+          }}
+          style={{
+            width: '100%',
+            border: '1px solid #e7e8e8',
+            borderRadius: 8,
+            padding: '7px 44px 7px 28px',
+            fontSize: '0.8rem',
+            outline: 'none',
+            fontFamily: 'Inter, sans-serif',
+            color: '#2d2f2f',
+            background: '#fafafa',
+          }}
+        />
+        {(query || selectedValues.length > 0) && (
+          <button
+            type="button"
+            title={query ? 'Clear search' : 'Clear selection'}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (query) {
+                setQuery('');
+              } else {
+                onClearAll();
+                setIsOpen(false);
+              }
+            }}
+            style={{
+              position: 'absolute',
+              right: 24,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: '#acadad',
+              fontSize: 14,
+              padding: 0,
+              lineHeight: 1,
+            }}
+          >
+            ×
           </button>
         )}
+        <button
+          type="button"
+          aria-label="Toggle location dropdown"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsOpen((prev) => {
+              const next = !prev;
+              if (next) setQuery('');
+              return next;
+            });
+          }}
+          style={{
+            position: 'absolute',
+            right: 6,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            color: '#5a5c5c',
+            padding: 0,
+            display: 'flex',
+            alignItems: 'center',
+          }}
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
+            {isOpen ? 'expand_less' : 'expand_more'}
+          </span>
+        </button>
       </div>
-    );
+
+      {selectedValues.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 7 }}>
+          {selectedValues.map((val) => (
+            <span
+              key={val}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                background: '#fff8e1',
+                border: '1px solid #FFC107',
+                color: '#3d2b00',
+                borderRadius: 9999,
+                padding: '2px 8px',
+                fontSize: '0.72rem',
+                fontWeight: 600,
+              }}
+            >
+              {val}
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onToggleOption(val); }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#78350f', fontSize: 13, padding: 0, lineHeight: 1 }}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {isOpen && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 4px)',
+            left: 0,
+            right: 0,
+            background: '#fff',
+            border: '1px solid #e7e8e8',
+            borderRadius: 8,
+            zIndex: 50,
+            maxHeight: 220,
+            overflowY: 'auto',
+            boxShadow: '0 8px 20px rgba(0,0,0,0.1)',
+          }}
+        >
+          {visibleOptions.length > 0 ? visibleOptions.map((opt) => {
+            const isSelected = selectedValues.some(v => v.toLowerCase() === opt.toLowerCase());
+            return (
+              <div
+                key={opt}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onToggleOption(opt)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '7px 10px',
+                  cursor: 'pointer',
+                  fontSize: '0.8rem',
+                  fontWeight: isSelected ? 700 : 500,
+                  background: isSelected ? '#fff8e1' : '#fff',
+                  color: '#2d2f2f',
+                  borderBottom: '1px solid #f4f4f5',
+                }}
+              >
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{opt}</span>
+                {isSelected && (
+                  <span className="material-symbols-outlined" style={{ fontSize: 15, color: '#ef4444', flexShrink: 0 }}>check</span>
+                )}
+              </div>
+            );
+          }) : (
+            <div style={{ padding: '10px 12px', fontSize: '0.78rem', color: '#acadad', textAlign: 'center' }}>
+              No matches found
+            </div>
+          )}
+          {filteredOptions.length > 200 && (
+            <div style={{ padding: '6px 10px', fontSize: '0.7rem', color: '#5a5c5c', background: '#fafafa', textAlign: 'center', borderTop: '1px solid #f1f5f9' }}>
+              Showing first 200 of {filteredOptions.length} — type to narrow
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+// Gemini-B2_2026-11-28 END
+
+function EliteSidebar({
+  filters, priceInput, setPriceInput, filterOptions, dynamicAttrs,
+  visibleProductTypes, sidebarCategories, sidebarSubCategories,
+  setFilter, onClearLocation, setSpecFilter, applyPriceFilter,
+  clearAllFilters, activeChips, onShowMore, listingTypes = [], activeType, onTypeChange,
+}: EliteSidebarProps) {
+  // Gemini-F1_2026-11-28 START
+  // const [open, setOpen] = useState<Record<string, boolean>>({
+  //   listingType: true, productType: true, category: true, subCategory: true,
+  //   gender: true, color: true, brand: true, originalBrand: true, price: true, size: false,
+  // });
+  const [open, setOpen] = useState<Record<string, boolean>>({
+    dealType: true, state: true, city: true,
+    listingType: true, productType: true, category: true, subCategory: true,
+    gender: true, color: true, brand: true, originalBrand: true, price: true, size: false,
+  });
+  // Gemini-F1_2026-11-28 END
+  const toggle = (k: string) => setOpen(p => ({ ...p, [k]: !p[k] }));
+
+  const [sectionSearch, setSectionSearch] = useState<Record<string, string>>({});
+  const setSSearch = (section: string, val: string) => setSectionSearch(p => ({ ...p, [section]: val }));
+  const getSSearch = (section: string) => sectionSearch[section] || '';
+
+  // Gemini-B1_2026-11-28 START
+  // const SectionTitle = ({ id, label, count }: { id: string; label: string; count?: number }) => (
+  //   <div
+  //     className="em-filter-title"
+  //     onClick={() => toggle(id)}
+  //     style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: open[id] ? 10 : 0 }}
+  //   >
+  //     <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+  //       {label}
+  //       {count !== undefined && count > 0 && (
+  //         <span style={{ background: '#FFC107', color: '#3d2b00', borderRadius: 9999, padding: '1px 7px', fontSize: '0.65rem', fontWeight: 800 }}>{count}</span>
+  //       )}
+  //     </span>
+  //     <span className="material-symbols-outlined" style={{ fontSize: 16, color: '#5a5c5c', fontVariationSettings: "'FILL' 0, 'wght' 400" }}>
+  //       {open[id] ? 'expand_less' : 'expand_more'}
+  //     </span>
+  //   </div>
+  // );
+  //
+  // const InlineSearch = ({ section, placeholder }: { section: string; placeholder: string }) => (
+  //   <div style={{ position: 'relative', marginBottom: 10 }}>
+  //     <span className="material-symbols-outlined" style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', fontSize: 14, color: '#acadad', pointerEvents: 'none' }}>search</span>
+  //     <input
+  //       type="text"
+  //       placeholder={placeholder}
+  //       value={getSSearch(section)}
+  //       onChange={e => setSSearch(section, e.target.value)}
+  //       onClick={e => e.stopPropagation()}
+  //       style={{ width: '100%', border: '1px solid #e7e8e8', borderRadius: 8, padding: '6px 10px 6px 28px', fontSize: '0.8rem', outline: 'none', fontFamily: 'Inter, sans-serif', color: '#2d2f2f', background: '#fafafa' }}
+  //       onFocus={e => { e.currentTarget.style.borderColor = '#FFC107'; }}
+  //       onBlur={e => { e.currentTarget.style.borderColor = '#e7e8e8'; }}
+  //     />
+  //     {getSSearch(section) && (
+  //       <button onClick={() => setSSearch(section, '')} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#acadad', fontSize: 14, padding: 0, lineHeight: 1 }}>×</button>
+  //     )}
+  //   </div>
+  // );
+  //
+  // const CheckboxGroup = ({
+  //   items, activeVals, onSelect, onShowMore: onMore,
+  // }: {
+  //   items: Array<{ value: string; label: string }>;
+  //   activeVals: string[];
+  //   onSelect: (v: string) => void;
+  //   onShowMore?: () => void;
+  // }) => {
+  //   const displayItems = items.slice(0, 8);
+  //   const remaining = items.length - 8;
+  //   return (
+  //     <div>
+  //       {displayItems.map(item => (
+  //         <div key={item.value} className="em-checkbox-item" onClick={() => onSelect(item.value)}>
+  //           <div className={`em-checkbox ${activeVals.includes(item.value) ? 'active' : ''}`}>
+  //             {activeVals.includes(item.value) && <div className="em-checkbox-inner" />}
+  //           </div>
+  //           <span className={`em-label-text ${activeVals.includes(item.value) ? 'active' : ''}`}>{item.label}</span>
+  //         </div>
+  //       ))}
+  //       {onMore && remaining > 0 && (
+  //         <button className="em-more-link" onClick={(e) => { e.stopPropagation(); onMore(); }}>
+  //           + {remaining} more
+  //         </button>
+  //       )}
+  //     </div>
+  //   );
+  // };
+  // Gemini-B1_2026-11-28 END
+
+  // Gemini-F1_2026-11-28 START
+  // const filterBySearch = (items: Array<{ value: string; label: string }>, section: string) => {
+  //   const q = getSSearch(section).toLowerCase();
+  //   return q ? items.filter(i => i.label.toLowerCase().includes(q)) : items;
+  // };
+  const filterBySearch = (items: Array<{ value: string; label: string }>, section: string) => {
+    const q = getSSearch(section).trim().toLowerCase();
+    if (!q) return items;
+    const startsWith: Array<{ value: string; label: string }> = [];
+    const contains: Array<{ value: string; label: string }> = [];
+    for (const item of items) {
+      const lower = item.label.toLowerCase();
+      if (lower.startsWith(q)) startsWith.push(item);
+      else if (lower.includes(q)) contains.push(item);
+    }
+    return [...startsWith, ...contains];
   };
 
-  const filterBySearch = (items: Array<{ value: string; label: string }>, section: string) => {
-    const q = getSSearch(section).toLowerCase();
-    return q ? items.filter(i => i.label.toLowerCase().includes(q)) : items;
-  };
+  const masterStates = filterOptions?.locations?.states || [];
+  const masterStateCities = filterOptions?.locations?.state_cities || {};
+  const availableCities = (() => {
+    const set = new Map<string, string>();
+    const sourceStates = filters.states.length > 0 ? filters.states : Object.keys(masterStateCities);
+    for (const st of sourceStates) {
+      const list = masterStateCities[st] || [];
+      for (const ct of list) {
+        const key = ct.toLowerCase();
+        if (!set.has(key)) set.set(key, ct);
+      }
+    }
+    for (const selCt of filters.cities) {
+      const key = selCt.toLowerCase();
+      if (!set.has(key)) set.set(key, selCt);
+    }
+    return Array.from(set.values()).sort((a, b) => a.localeCompare(b));
+  })();
+  // Gemini-F1_2026-11-28 END
 
   return (
     <div>
@@ -2080,13 +2623,127 @@ function EliteSidebar({
         </button>
       </div>
 
+      {/* Gemini-F1_2026-11-28 START */}
+      {/* ── 1. Sell & Rent ── */}
+      <div className="em-sidebar-section">
+        {/* Gemini-B1_2026-11-28 START */}
+        {/* <SectionTitle id="dealType" label="Sell & Rent" count={filters.dealTypes.length} /> */}
+        <SidebarSectionTitle id="dealType" label="Sell & Rent" count={filters.dealTypes.length} isOpen={!!open.dealType} onToggle={toggle} />
+        {/* {open.dealType && (
+          <CheckboxGroup
+            items={
+              (filterOptions?.deal_types && filterOptions.deal_types.length > 0)
+                ? filterOptions.deal_types.map(d => ({ value: d.value, label: d.label }))
+                : [{ value: 'sell', label: 'Sell' }, { value: 'rent', label: 'Rent' }]
+            }
+            activeVals={filters.dealTypes}
+            onSelect={(v) => setFilter('dealTypes', v)}
+          />
+        )} */}
+        {open.dealType && (
+          <SidebarCheckboxGroup
+            items={
+              (filterOptions?.deal_types && filterOptions.deal_types.length > 0)
+                ? filterOptions.deal_types.map(d => ({ value: d.value, label: d.label }))
+                : [{ value: 'sell', label: 'Sell' }, { value: 'rent', label: 'Rent' }]
+            }
+            activeVals={filters.dealTypes}
+            onSelect={(v) => setFilter('dealTypes', v)}
+          />
+        )}
+        {/* Gemini-B1_2026-11-28 END */}
+      </div>
+
+      {/* ── 2. State (searchable picklist from F2 allowed_locations + approved products) ── */}
+      {masterStates.length > 0 && (
+        <div className="em-sidebar-section">
+          {/* Gemini-B1_2026-11-28 */}
+          {/* <SectionTitle id="state" label="State" count={filters.states.length} /> */}
+          <SidebarSectionTitle id="state" label="State" count={filters.states.length} isOpen={!!open.state} onToggle={toggle} />
+          {/* Gemini-B2_2026-11-28 START */}
+          {/* {open.state && (
+            <>
+              <InlineSearch section="state" placeholder="Search state…" />
+              <CheckboxGroup
+                items={filterBySearch(masterStates.map(s => ({ value: s, label: s })), 'state')}
+                activeVals={filters.states}
+                onSelect={(v) => setFilter('states', v)}
+                onShowMore={masterStates.length > 8 ? () => onShowMore({
+                  type: 'state', title: 'STATES',
+                  items: masterStates.map(s => ({ id: s, name: s })),
+                  selectedIds: filters.states,
+                }) : undefined}
+              />
+            </>
+          )} */}
+          {open.state && (
+            <LocationFilterPicklist
+              placeholder="Search state…"
+              options={masterStates}
+              selectedValues={filters.states}
+              onToggleOption={(v) => setFilter('states', v)}
+              onClearAll={() => {
+                if (onClearLocation) onClearLocation('states');
+              }}
+            />
+          )}
+          {/* Gemini-B2_2026-11-28 END */}
+        </div>
+      )}
+
+      {/* ── 3. City (searchable picklist, cascaded by selected State) ── */}
+      {availableCities.length > 0 && (
+        <div className="em-sidebar-section">
+          {/* Gemini-B1_2026-11-28 */}
+          {/* <SectionTitle id="city" label="City" count={filters.cities.length} /> */}
+          <SidebarSectionTitle id="city" label="City" count={filters.cities.length} isOpen={!!open.city} onToggle={toggle} />
+          {/* Gemini-B2_2026-11-28 START */}
+          {/* {open.city && (
+            <>
+              <InlineSearch section="city" placeholder="Search city…" />
+              <CheckboxGroup
+                items={filterBySearch(availableCities.map(c => ({ value: c, label: c })), 'city')}
+                activeVals={filters.cities}
+                onSelect={(v) => setFilter('cities', v)}
+                onShowMore={availableCities.length > 8 ? () => onShowMore({
+                  type: 'city', title: 'CITIES',
+                  items: availableCities.map(c => ({ id: c, name: c })),
+                  selectedIds: filters.cities,
+                }) : undefined}
+              />
+            </>
+          )} */}
+          {open.city && (
+            <LocationFilterPicklist
+              placeholder="Search city…"
+              options={availableCities}
+              selectedValues={filters.cities}
+              onToggleOption={(v) => setFilter('cities', v)}
+              onClearAll={() => {
+                if (onClearLocation) onClearLocation('cities');
+              }}
+            />
+          )}
+          {/* Gemini-B2_2026-11-28 END */}
+        </div>
+      )}
+      {/* Gemini-F1_2026-11-28 END */}
+
       {/* ── 1. Listing Type (listing_types table) ── */}
       {listingTypes.length > 0 && (
         <div className="em-sidebar-section">
-          <SectionTitle id="listingType" label="Listing Type" />
+          {/* Gemini-B1_2026-11-28 START */}
+          {/* <SectionTitle id="listingType" label="Listing Type" /> */}
+          <SidebarSectionTitle id="listingType" label="Listing Type" isOpen={!!open.listingType} onToggle={toggle} />
           {open.listingType && (
             <>
-              <InlineSearch section="listingType" placeholder="Search listing type…" />
+              {/* <InlineSearch section="listingType" placeholder="Search listing type…" /> */}
+              <SidebarInlineSearch
+                placeholder="Search listing type…"
+                value={getSSearch('listingType')}
+                onChange={v => setSSearch('listingType', v)}
+                onClear={() => setSSearch('listingType', '')}
+              />
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {filterBySearch(
                   listingTypes.map(t => ({ value: t.type_name, label: t.type_name.charAt(0).toUpperCase() + t.type_name.slice(1) })),
@@ -2103,17 +2760,36 @@ function EliteSidebar({
               </div>
             </>
           )}
+          {/* Gemini-B1_2026-11-28 END */}
         </div>
       )}
 
       {/* ── 2. Product Type (product_types table, filtered by listing type) ── */}
       {visibleProductTypes.length > 0 && (
         <div className="em-sidebar-section">
-          <SectionTitle id="productType" label="Product Type" count={filters.productTypeIds.length} />
+          {/* Gemini-B1_2026-11-28 START */}
+          {/* <SectionTitle id="productType" label="Product Type" count={filters.productTypeIds.length} /> */}
+          <SidebarSectionTitle id="productType" label="Product Type" count={filters.productTypeIds.length} isOpen={!!open.productType} onToggle={toggle} />
           {open.productType && (
             <>
-              <InlineSearch section="productType" placeholder="Search product type…" />
+              {/* <InlineSearch section="productType" placeholder="Search product type…" />
               <CheckboxGroup
+                items={filterBySearch(visibleProductTypes.map(pt => ({ value: String(pt.id), label: pt.name })), 'productType')}
+                activeVals={filters.productTypeIds}
+                onSelect={(v) => setFilter('productTypeIds', v)}
+                onShowMore={visibleProductTypes.length > 8 ? () => onShowMore({
+                  type: 'productType', title: 'PRODUCT TYPES',
+                  items: visibleProductTypes.map(pt => ({ id: pt.id, name: pt.name })),
+                  selectedIds: filters.productTypeIds,
+                }) : undefined}
+              /> */}
+              <SidebarInlineSearch
+                placeholder="Search product type…"
+                value={getSSearch('productType')}
+                onChange={v => setSSearch('productType', v)}
+                onClear={() => setSSearch('productType', '')}
+              />
+              <SidebarCheckboxGroup
                 items={filterBySearch(visibleProductTypes.map(pt => ({ value: String(pt.id), label: pt.name })), 'productType')}
                 activeVals={filters.productTypeIds}
                 onSelect={(v) => setFilter('productTypeIds', v)}
@@ -2125,17 +2801,36 @@ function EliteSidebar({
               />
             </>
           )}
+          {/* Gemini-B1_2026-11-28 END */}
         </div>
       )}
 
       {/* ── 3. Category (categories table, filtered by product type) ── */}
       {sidebarCategories.length > 0 && (
         <div className="em-sidebar-section">
-          <SectionTitle id="category" label="Category" count={filters.categoryIds.length} />
+          {/* Gemini-B1_2026-11-28 START */}
+          {/* <SectionTitle id="category" label="Category" count={filters.categoryIds.length} /> */}
+          <SidebarSectionTitle id="category" label="Category" count={filters.categoryIds.length} isOpen={!!open.category} onToggle={toggle} />
           {open.category && (
             <>
-              <InlineSearch section="category" placeholder="Search category…" />
+              {/* <InlineSearch section="category" placeholder="Search category…" />
               <CheckboxGroup
+                items={filterBySearch(sidebarCategories.map(c => ({ value: String(c.id), label: c.name })), 'category')}
+                activeVals={filters.categoryIds}
+                onSelect={(v) => setFilter('categoryIds', v)}
+                onShowMore={sidebarCategories.length > 8 ? () => onShowMore({
+                  type: 'category', title: 'CATEGORIES',
+                  items: sidebarCategories.map(c => ({ id: c.id, name: c.name })),
+                  selectedIds: filters.categoryIds,
+                }) : undefined}
+              /> */}
+              <SidebarInlineSearch
+                placeholder="Search category…"
+                value={getSSearch('category')}
+                onChange={v => setSSearch('category', v)}
+                onClear={() => setSSearch('category', '')}
+              />
+              <SidebarCheckboxGroup
                 items={filterBySearch(sidebarCategories.map(c => ({ value: String(c.id), label: c.name })), 'category')}
                 activeVals={filters.categoryIds}
                 onSelect={(v) => setFilter('categoryIds', v)}
@@ -2147,17 +2842,36 @@ function EliteSidebar({
               />
             </>
           )}
+          {/* Gemini-B1_2026-11-28 END */}
         </div>
       )}
 
       {/* ── 4. Sub-Category (sub_categories table, filtered by category) ── */}
       {sidebarSubCategories.length > 0 && (
         <div className="em-sidebar-section">
-          <SectionTitle id="subCategory" label="Sub-Category" count={filters.subCategoryIds.length} />
+          {/* Gemini-B1_2026-11-28 START */}
+          {/* <SectionTitle id="subCategory" label="Sub-Category" count={filters.subCategoryIds.length} /> */}
+          <SidebarSectionTitle id="subCategory" label="Sub-Category" count={filters.subCategoryIds.length} isOpen={!!open.subCategory} onToggle={toggle} />
           {open.subCategory && (
             <>
-              <InlineSearch section="subCategory" placeholder="Search sub-category…" />
+              {/* <InlineSearch section="subCategory" placeholder="Search sub-category…" />
               <CheckboxGroup
+                items={filterBySearch(sidebarSubCategories.map(s => ({ value: String(s.id), label: s.name })), 'subCategory')}
+                activeVals={filters.subCategoryIds}
+                onSelect={(v) => setFilter('subCategoryIds', v)}
+                onShowMore={sidebarSubCategories.length > 8 ? () => onShowMore({
+                  type: 'subCategory', title: 'SUB-CATEGORIES',
+                  items: sidebarSubCategories.map(s => ({ id: s.id, name: s.name })),
+                  selectedIds: filters.subCategoryIds,
+                }) : undefined}
+              /> */}
+              <SidebarInlineSearch
+                placeholder="Search sub-category…"
+                value={getSSearch('subCategory')}
+                onChange={v => setSSearch('subCategory', v)}
+                onClear={() => setSSearch('subCategory', '')}
+              />
+              <SidebarCheckboxGroup
                 items={filterBySearch(sidebarSubCategories.map(s => ({ value: String(s.id), label: s.name })), 'subCategory')}
                 activeVals={filters.subCategoryIds}
                 onSelect={(v) => setFilter('subCategoryIds', v)}
@@ -2169,27 +2883,39 @@ function EliteSidebar({
               />
             </>
           )}
+          {/* Gemini-B1_2026-11-28 END */}
         </div>
       )}
 
       {/* ── 5. Gender ── */}
       {filterOptions && filterOptions.genders.length > 0 && (
         <div className="em-sidebar-section">
-          <SectionTitle id="gender" label="Gender" count={filters.genders.length} />
+          {/* Gemini-B1_2026-11-28 START */}
+          {/* <SectionTitle id="gender" label="Gender" count={filters.genders.length} />
           {open.gender && (
             <CheckboxGroup
               items={filterOptions.genders.map(g => ({ value: g.name, label: g.name }))}
               activeVals={filters.genders}
               onSelect={(v) => setFilter('genders', v)}
             />
+          )} */}
+          <SidebarSectionTitle id="gender" label="Gender" count={filters.genders.length} isOpen={!!open.gender} onToggle={toggle} />
+          {open.gender && (
+            <SidebarCheckboxGroup
+              items={filterOptions.genders.map(g => ({ value: g.name, label: g.name }))}
+              activeVals={filters.genders}
+              onSelect={(v) => setFilter('genders', v)}
+            />
           )}
+          {/* Gemini-B1_2026-11-28 END */}
         </div>
       )}
 
       {/* ── 6. Color ── */}
       {filterOptions && filterOptions.colors.length > 0 && (
         <div className="em-sidebar-section">
-          <SectionTitle id="color" label="Color" count={filters.colors.length} />
+          {/* Gemini-B1_2026-11-28 START */}
+          {/* <SectionTitle id="color" label="Color" count={filters.colors.length} />
           {open.color && (
             <CheckboxGroup
               items={filterOptions.colors.map(c => ({ value: c.name, label: c.name }))}
@@ -2201,13 +2927,29 @@ function EliteSidebar({
                 selectedIds: filters.colors,
               })}
             />
+          )} */}
+          <SidebarSectionTitle id="color" label="Color" count={filters.colors.length} isOpen={!!open.color} onToggle={toggle} />
+          {open.color && (
+            <SidebarCheckboxGroup
+              items={filterOptions.colors.map(c => ({ value: c.name, label: c.name }))}
+              activeVals={filters.colors}
+              onSelect={(v) => setFilter('colors', v)}
+              onShowMore={() => onShowMore({
+                type: 'color', title: 'COLOR',
+                items: filterOptions.colors.map(c => ({ id: c.name, name: c.name })),
+                selectedIds: filters.colors,
+              })}
+            />
           )}
+          {/* Gemini-B1_2026-11-28 END */}
         </div>
       )}
 
       {/* ── 7. Price ── */}
       <div className="em-sidebar-section">
-        <SectionTitle id="price" label="Price" />
+        {/* Gemini-B1_2026-11-28 */}
+        {/* <SectionTitle id="price" label="Price" /> */}
+        <SidebarSectionTitle id="price" label="Price" isOpen={!!open.price} onToggle={toggle} />
         {open.price && (() => {
           const rangeMin = filterOptions?.price_range?.min_price ?? 0;
           const rangeMax = filterOptions?.price_range?.max_price ?? 100000;
@@ -2291,11 +3033,29 @@ function EliteSidebar({
       {/* ── 8. Brand ── */}
       {filterOptions && filterOptions.brands.length > 0 && (
         <div className="em-sidebar-section">
-          <SectionTitle id="brand" label="Brand" count={filters.brandIds.length} />
+          {/* Gemini-B1_2026-11-28 START */}
+          {/* <SectionTitle id="brand" label="Brand" count={filters.brandIds.length} /> */}
+          <SidebarSectionTitle id="brand" label="Brand" count={filters.brandIds.length} isOpen={!!open.brand} onToggle={toggle} />
           {open.brand && (
             <>
-              <InlineSearch section="brand" placeholder="Search brand…" />
+              {/* <InlineSearch section="brand" placeholder="Search brand…" />
               <CheckboxGroup
+                items={filterBySearch(filterOptions.brands.map(b => ({ value: String(b.id), label: b.brand_name })), 'brand')}
+                activeVals={filters.brandIds}
+                onSelect={(v) => setFilter('brandIds', v)}
+                onShowMore={() => onShowMore({
+                  type: 'brand', title: 'BRAND',
+                  items: filterOptions.brands.map(b => ({ id: b.id, name: b.brand_name })),
+                  selectedIds: filters.brandIds,
+                })}
+              /> */}
+              <SidebarInlineSearch
+                placeholder="Search brand…"
+                value={getSSearch('brand')}
+                onChange={v => setSSearch('brand', v)}
+                onClear={() => setSSearch('brand', '')}
+              />
+              <SidebarCheckboxGroup
                 items={filterBySearch(filterOptions.brands.map(b => ({ value: String(b.id), label: b.brand_name })), 'brand')}
                 activeVals={filters.brandIds}
                 onSelect={(v) => setFilter('brandIds', v)}
@@ -2307,17 +3067,36 @@ function EliteSidebar({
               />
             </>
           )}
+          {/* Gemini-B1_2026-11-28 END */}
         </div>
       )}
 
       {/* ── 9. Original Brand ── */}
       {filterOptions && filterOptions.original_brands?.length > 0 && (
         <div className="em-sidebar-section">
-          <SectionTitle id="originalBrand" label="Original Brand" count={filters.originalBrandIds.length} />
+          {/* Gemini-B1_2026-11-28 START */}
+          {/* <SectionTitle id="originalBrand" label="Original Brand" count={filters.originalBrandIds.length} /> */}
+          <SidebarSectionTitle id="originalBrand" label="Original Brand" count={filters.originalBrandIds.length} isOpen={!!open.originalBrand} onToggle={toggle} />
           {open.originalBrand && (
             <>
-              <InlineSearch section="originalBrand" placeholder="Search original brand…" />
+              {/* <InlineSearch section="originalBrand" placeholder="Search original brand…" />
               <CheckboxGroup
+                items={filterBySearch(filterOptions.original_brands.map(b => ({ value: String(b.id), label: b.brand_name })), 'originalBrand')}
+                activeVals={filters.originalBrandIds}
+                onSelect={(v) => setFilter('originalBrandIds', v)}
+                onShowMore={() => onShowMore({
+                  type: 'brand', title: 'ORIGINAL BRAND',
+                  items: filterOptions.original_brands.map(b => ({ id: b.id, name: b.brand_name })),
+                  selectedIds: filters.originalBrandIds,
+                })}
+              /> */}
+              <SidebarInlineSearch
+                placeholder="Search original brand…"
+                value={getSSearch('originalBrand')}
+                onChange={v => setSSearch('originalBrand', v)}
+                onClear={() => setSSearch('originalBrand', '')}
+              />
+              <SidebarCheckboxGroup
                 items={filterBySearch(filterOptions.original_brands.map(b => ({ value: String(b.id), label: b.brand_name })), 'originalBrand')}
                 activeVals={filters.originalBrandIds}
                 onSelect={(v) => setFilter('originalBrandIds', v)}
@@ -2329,6 +3108,7 @@ function EliteSidebar({
               />
             </>
           )}
+          {/* Gemini-B1_2026-11-28 END */}
         </div>
       )}
 
@@ -2360,11 +3140,29 @@ function EliteSidebar({
             const filtered = filterBySearch(allItems, section);
             return (
               <div key={attr.name} className="em-sidebar-section">
-                <SectionTitle id={section} label={attr.name} count={(filters.specs[attr.name] || []).length} />
+                {/* Gemini-B1_2026-11-28 START */}
+                {/* <SectionTitle id={section} label={attr.name} count={(filters.specs[attr.name] || []).length} /> */}
+                <SidebarSectionTitle id={section} label={attr.name} count={(filters.specs[attr.name] || []).length} isOpen={open[section] !== false} onToggle={toggle} />
                 {open[section] !== false && opts.length > 0 && (
                   <>
-                    <InlineSearch section={section} placeholder={`Search ${attr.name}…`} />
+                    {/* <InlineSearch section={section} placeholder={`Search ${attr.name}…`} />
                     <CheckboxGroup
+                      items={filtered}
+                      activeVals={filters.specs[attr.name] || []}
+                      onSelect={(v) => setSpecFilter(attr.name, v)}
+                      onShowMore={() => onShowMore({
+                        type: 'spec', title: attr.name, specKey: attr.name,
+                        items: opts.map(o => ({ id: o, name: o })),
+                        selectedIds: filters.specs[attr.name] || [],
+                      })}
+                    /> */}
+                    <SidebarInlineSearch
+                      placeholder={`Search ${attr.name}…`}
+                      value={getSSearch(section)}
+                      onChange={v => setSSearch(section, v)}
+                      onClear={() => setSSearch(section, '')}
+                    />
+                    <SidebarCheckboxGroup
                       items={filtered}
                       activeVals={filters.specs[attr.name] || []}
                       onSelect={(v) => setSpecFilter(attr.name, v)}
@@ -2376,6 +3174,7 @@ function EliteSidebar({
                     />
                   </>
                 )}
+                {/* Gemini-B1_2026-11-28 END */}
               </div>
             );
           }
@@ -2384,7 +3183,10 @@ function EliteSidebar({
           if (renderAs === 'text') {
             return (
               <div key={attr.name} className="em-sidebar-section">
-                <SectionTitle id={section} label={attr.name} count={(filters.specs[attr.name] || []).length} />
+                {/* Gemini-B1_2026-11-28 START */}
+                {/* <SectionTitle id={section} label={attr.name} count={(filters.specs[attr.name] || []).length} /> */}
+                <SidebarSectionTitle id={section} label={attr.name} count={(filters.specs[attr.name] || []).length} isOpen={open[section] !== false} onToggle={toggle} />
+                {/* Gemini-B1_2026-11-28 END */}
                 {open[section] !== false && (
                   <input
                     type="text"
@@ -2407,7 +3209,10 @@ function EliteSidebar({
             const curVal = Number(filters.specs[attr.name]?.[0]) || numMin;
             return (
               <div key={attr.name} className="em-sidebar-section">
-                <SectionTitle id={section} label={attr.name} count={(filters.specs[attr.name] || []).length} />
+                {/* Gemini-B1_2026-11-28 START */}
+                {/* <SectionTitle id={section} label={attr.name} count={(filters.specs[attr.name] || []).length} /> */}
+                <SidebarSectionTitle id={section} label={attr.name} count={(filters.specs[attr.name] || []).length} isOpen={open[section] !== false} onToggle={toggle} />
+                {/* Gemini-B1_2026-11-28 END */}
                 {open[section] !== false && (
                   <div>
                     <input

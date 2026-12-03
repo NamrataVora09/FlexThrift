@@ -16,6 +16,14 @@ interface BrowseData {
   products: Product[];
   categories: Array<{ id: number; name: string }>;
   pagination: { page: number; total: number; total_pages: number };
+  // Gemini-F1_2026-11-28 START
+  filter_options?: {
+    locations?: {
+      states: string[];
+      state_cities: Record<string, string[]>;
+    };
+  };
+  // Gemini-F1_2026-11-28 END
 }
 
 const inputStyle: React.CSSProperties = { background: '#f8f9fa', border: '1px solid #e7eaf3', borderRadius: '0.5rem', padding: '0.6rem 1rem', fontSize: '0.875rem' };
@@ -26,20 +34,44 @@ export default function BrowseClient() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [listingType, setListingType] = useState('');
+  // Gemini-F1_2026-11-28 START
+  const [selectedState, setSelectedState] = useState('');
+  const [selectedCity, setSelectedCity] = useState('');
+  // Gemini-F1_2026-11-28 END
   const [page, setPage] = useState(1);
 
-  const load = (p = 1) => {
+  // Gemini-F1_2026-11-28 START
+  // const load = (p = 1) => {
+  //   setLoading(true);
+  //   const params = new URLSearchParams();
+  //   params.set('page', String(p));
+  //   if (search) params.set('search', search);
+  //   if (listingType) params.set('listing_type', listingType);
+  //
+  //   api.get<BrowseData>(`/buyer/browse?${params}`).then((r) => {
+  //     if (r.success && r.data) setData(r.data);
+  //     setLoading(false);
+  //   });
+  // };
+  const load = (p = 1, overrides?: { search?: string; listingType?: string; state?: string; city?: string }) => {
     setLoading(true);
+    const sVal = overrides?.search ?? search;
+    const ltVal = overrides?.listingType ?? listingType;
+    const stVal = overrides?.state ?? selectedState;
+    const ctVal = overrides?.city ?? selectedCity;
     const params = new URLSearchParams();
     params.set('page', String(p));
-    if (search) params.set('search', search);
-    if (listingType) params.set('listing_type', listingType);
+    if (sVal) params.set('search', sVal);
+    if (ltVal) params.set('deal_type', ltVal);
+    if (stVal) params.set('state', stVal);
+    if (ctVal) params.set('city', ctVal);
 
     api.get<BrowseData>(`/buyer/browse?${params}`).then((r) => {
       if (r.success && r.data) setData(r.data);
       setLoading(false);
     });
   };
+  // Gemini-F1_2026-11-28 END
 
   useEffect(() => { load(page); }, [page]);
 
@@ -70,6 +102,8 @@ export default function BrowseClient() {
 
         {/* Search & Filters */}
         <div className="card border-0 mb-4" style={{ borderRadius: '0.75rem', padding: '1.25rem 1.5rem', background: '#fff', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
+          {/* Gemini-F1_2026-11-28 START */}
+          {/*
           <form onSubmit={handleSearch} className="row g-3 align-items-end">
             <div className="col-md-5">
               <div className="input-group">
@@ -94,6 +128,83 @@ export default function BrowseClient() {
               </button>
             </div>
           </form>
+          */}
+          {(() => {
+            const locMaster = data?.filter_options?.locations;
+            const stateList = locMaster?.states || [];
+            const matchedState = stateList.find((s) => s.toLowerCase() === selectedState.trim().toLowerCase());
+            const cityList = matchedState
+              ? (locMaster?.state_cities?.[matchedState] || [])
+              : Array.from(new Set(Object.values(locMaster?.state_cities || {}).flat())).sort((a, b) => a.localeCompare(b));
+            return (
+              <form onSubmit={handleSearch} className="row g-3 align-items-end">
+                <div className="col-md-2">
+                  <label className="form-label small fw-bold text-muted mb-1">Sell &amp; Rent</label>
+                  <select className="form-select shadow-none" style={inputStyle} value={listingType} onChange={(e) => setListingType(e.target.value)}>
+                    <option value="">All (Sell &amp; Rent)</option>
+                    <option value="sell">Sell</option>
+                    <option value="rent">Rent</option>
+                  </select>
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label small fw-bold text-muted mb-1">State</label>
+                  <input
+                    list="sa-browse-states"
+                    className="form-control shadow-none"
+                    style={inputStyle}
+                    placeholder="Search state..."
+                    value={selectedState}
+                    onChange={(e) => {
+                      setSelectedState(e.target.value);
+                      setSelectedCity('');
+                    }}
+                  />
+                  <datalist id="sa-browse-states">
+                    {stateList.map((st) => <option key={st} value={st} />)}
+                  </datalist>
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label small fw-bold text-muted mb-1">City</label>
+                  <input
+                    list="sa-browse-cities"
+                    className="form-control shadow-none"
+                    style={inputStyle}
+                    placeholder="Search city..."
+                    value={selectedCity}
+                    onChange={(e) => setSelectedCity(e.target.value)}
+                  />
+                  <datalist id="sa-browse-cities">
+                    {cityList.slice(0, 300).map((ct) => <option key={ct} value={ct} />)}
+                  </datalist>
+                </div>
+                <div className="col-md-2">
+                  <label className="form-label small fw-bold text-muted mb-1">Search</label>
+                  <input className="form-control shadow-none" style={inputStyle} placeholder="Search products..." value={search} onChange={(e) => setSearch(e.target.value)} />
+                </div>
+                <div className="col-md-1">
+                  <button type="submit" className="btn w-100 sa-filter-btn" style={btnGold}><i className="bi bi-search"></i></button>
+                </div>
+                <div className="col-md-1">
+                  <button
+                    type="button"
+                    className="btn w-100 sa-filter-reset-btn"
+                    onClick={() => {
+                      setSearch('');
+                      setListingType('');
+                      setSelectedState('');
+                      setSelectedCity('');
+                      setPage(1);
+                      load(1, { search: '', listingType: '', state: '', city: '' });
+                    }}
+                    style={{ background: '#fff', color: '#677788', fontWeight: 600, borderRadius: '0.5rem', border: '1px solid #e7eaf3', padding: '0.6rem 0.5rem' }}
+                  >
+                    Reset
+                  </button>
+                </div>
+              </form>
+            );
+          })()}
+          {/* Gemini-F1_2026-11-28 END */}
         </div>
 
         {/* Products Grid */}

@@ -375,6 +375,26 @@ class SellerApi extends BaseApiController
         }
         $sellerBrands = $sellerBrandsBuilder->orderBy('brand_name', 'ASC')->get()->getResultArray();
 
+        // Gemini-F2_2026-11-28 START
+        $locationMaster = self::getLocationMasterOptions($db);
+        // return $this->respond([
+        //     'success' => true,
+        //     'data' => [
+        //         'listing_types' => $listingTypes,
+        //         'product_types' => $productTypes,
+        //         'categories' => $categories,
+        //         'sub_categories' => $subCategories,
+        //         'colors' => $colors,
+        //         'genders' => $genders,
+        //         'original_brands' => $originalBrands,
+        //         'validation_rules' => $validationRules,
+        //         'seller_brands' => $sellerBrands,
+        //         'config' => $config,
+        //         'pricing_rules' => $pricingRules,
+        //         'rental_pricing_rules' => $rentalPricingRules,
+        //         'attributes' => $attributesByEntity,
+        //     ],
+        // ]);
         return $this->respond([
             'success' => true,
             'data' => [
@@ -391,8 +411,10 @@ class SellerApi extends BaseApiController
                 'pricing_rules' => $pricingRules,
                 'rental_pricing_rules' => $rentalPricingRules,
                 'attributes' => $attributesByEntity,
+                'locations' => $locationMaster,
             ],
         ]);
+        // Gemini-F2_2026-11-28 END
     }
 
     public function uploadProduct()
@@ -470,11 +492,26 @@ class SellerApi extends BaseApiController
             'description' => 'condition_description',
         ];
 
+        // Gemini-F2_2026-11-28 START
+        // $mappedData = [];
+        // foreach ($data as $key => $value) {
+        //     $mappedKey = $fieldMap[$key] ?? $key;
+        //     $mappedData[$mappedKey] = $value;
+        // }
         $mappedData = [];
         foreach ($data as $key => $value) {
             $mappedKey = $fieldMap[$key] ?? $key;
+            if (in_array($mappedKey, ['dispatch_state', 'dispatch_city'], true) && is_string($value)) {
+                $value = self::normalizeLocationText($value);
+            }
+            // Gemini-F4_2026-11-28 START
+            if (in_array($mappedKey, ['inclusions', 'exclusions', 'defects_declarations'], true) && is_string($value)) {
+                $value = trim($value);
+            }
+            // Gemini-F4_2026-11-28 END
             $mappedData[$mappedKey] = $value;
         }
+        // Gemini-F2_2026-11-28 END
 
         $rules = [
             'title' => 'required|min_length[3]|max_length[200]',
@@ -485,6 +522,8 @@ class SellerApi extends BaseApiController
             'original_price' => 'required|numeric|greater_than[0]',
             'times_used' => 'required|integer|greater_than_equal_to[0]',
             'condition_description' => 'required',
+            // Gemini-F4_2026-11-28
+            'defects_declarations' => 'required',
             'color' => 'required',
             'dispatch_address' => 'required|min_length[5]',
             'dispatch_state' => 'required|min_length[2]',
@@ -492,9 +531,30 @@ class SellerApi extends BaseApiController
             'dispatch_pin_code' => 'required|regex_match[/^[0-9]{6}$/]',
         ];
 
+        // Gemini-F4_2026-11-28 START
+        // if (!$this->validate($rules, $mappedData)) {
+        //     return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => $this->validator->getErrors()], 422);
+        // }
         if (!$this->validate($rules, $mappedData)) {
             return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => $this->validator->getErrors()], 422);
         }
+        if (trim((string) ($mappedData['defects_declarations'] ?? '')) === '') {
+            return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['defects_declarations' => 'Any Defects / Declarations is required']], 422);
+        }
+        // Gemini-F4_2026-11-28 END
+
+        // Gemini-F2_2026-11-28 START
+        $locationErrors = self::validateLocationFields($mappedData, true);
+        if (!empty($locationErrors)) {
+            return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => $locationErrors], 422);
+        }
+        [$resolvedState, $resolvedCity] = self::syncAllowedLocation(
+            $db,
+            $mappedData['dispatch_state'] ?? '',
+            $mappedData['dispatch_city'] ?? '',
+            false
+        );
+        // Gemini-F2_2026-11-28 END
 
         // Validate product images
         $allFiles = $this->request->getFiles();
@@ -613,6 +673,11 @@ class SellerApi extends BaseApiController
             'seller_id' => $userId,
             'title' => $data['title'],
             'description' => $data['condition_description'],
+            // Gemini-F4_2026-11-28 START
+            'inclusions' => ($inc = trim((string)($data['inclusions'] ?? ''))) !== '' ? $inc : null,
+            'exclusions' => ($exc = trim((string)($data['exclusions'] ?? ''))) !== '' ? $exc : null,
+            'defects_declarations' => trim((string)($data['defects_declarations'] ?? '')),
+            // Gemini-F4_2026-11-28 END
             'listing_type' => $data['listing_type'],
             'listing_type_category' => $listingTypeCatName,
             'product_type' => $productTypeName,
@@ -633,8 +698,12 @@ class SellerApi extends BaseApiController
             'has_bill' => 0, // Will be updated if bill images are uploaded
             'dispatch_address' => $data['dispatch_address'] ?? null,
             'dispatch_pin_code' => $data['dispatch_pin_code'] ?? null,
-            'dispatch_state' => $data['dispatch_state'] ?? null,
-            'dispatch_city' => $data['dispatch_city'] ?? null,
+            // Gemini-F2_2026-11-28 START
+            // 'dispatch_state' => $data['dispatch_state'] ?? null,
+            // 'dispatch_city' => $data['dispatch_city'] ?? null,
+            'dispatch_state' => $resolvedState,
+            'dispatch_city' => $resolvedCity,
+            // Gemini-F2_2026-11-28 END
             'specifications' => $data['specifications'] ?? null,
             'status' => $isAutoApproved ? 'approved' : 'pending',
             'created_at' => date('Y-m-d H:i:s'),
@@ -647,6 +716,14 @@ class SellerApi extends BaseApiController
         if (!$productId) {
             return $this->respond(['success' => false, 'message' => 'Failed to create product'], 500);
         }
+
+        // Gemini-F2_2026-11-28 START
+        // Only auto-add custom "Others" location to allowed_locations if auto-approved;
+        // pending products are synced when Admin/SuperAdmin approves them.
+        if ($isAutoApproved) {
+            self::syncAllowedLocation($db, $resolvedState, $resolvedCity, true);
+        }
+        // Gemini-F2_2026-11-28 END
 
         // Deduct from quantity-based seller subscription (only on product creation, not editing)
         if ($jwtUser['role'] !== 'super_admin') {
@@ -1530,6 +1607,21 @@ class SellerApi extends BaseApiController
         $isDirectEdit = in_array($productStatus, ['pending', 'rejected']);
 
         $data = $this->request->getPost() ?: $this->request->getJSON(true);
+        // Gemini-F2_2026-11-28 START
+        $locationErrors = self::validateLocationFields($data, false);
+        if (!empty($locationErrors)) {
+            return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => $locationErrors], 422);
+        }
+        // Gemini-F2_2026-11-28 END
+        // Gemini-F4_2026-11-28 START
+        if (!isset($data['defects_declarations']) || trim((string) $data['defects_declarations']) === '') {
+            return $this->respond([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => ['defects_declarations' => 'Any Defects / Declarations is required']
+            ], 422);
+        }
+        // Gemini-F4_2026-11-28 END
         $processedData = $this->cleanProductData($data, $db);
 
         // Pricing Validation
@@ -1801,6 +1893,11 @@ class SellerApi extends BaseApiController
             $snapshotFields = [
                 'title',
                 'description',
+                // Gemini-F4_2026-11-28 START
+                'inclusions',
+                'exclusions',
+                'defects_declarations',
+                // Gemini-F4_2026-11-28 END
                 'listing_type',
                 'listing_type_category',
                 'product_type',
@@ -1921,11 +2018,26 @@ class SellerApi extends BaseApiController
             'description' => 'condition_description',
         ];
 
+        // Gemini-F2_2026-11-28 START
+        // $mappedData = [];
+        // foreach ($data as $key => $value) {
+        //     $mappedKey = $fieldMap[$key] ?? $key;
+        //     $mappedData[$mappedKey] = $value;
+        // }
         $mappedData = [];
         foreach ($data as $key => $value) {
             $mappedKey = $fieldMap[$key] ?? $key;
+            if (in_array($mappedKey, ['dispatch_state', 'dispatch_city'], true) && is_string($value)) {
+                $value = self::normalizeLocationText($value);
+            }
+            // Gemini-F4_2026-11-28 START
+            if (in_array($mappedKey, ['inclusions', 'exclusions', 'defects_declarations'], true) && is_string($value)) {
+                $value = trim($value);
+            }
+            // Gemini-F4_2026-11-28 END
             $mappedData[$mappedKey] = $value;
         }
+        // Gemini-F2_2026-11-28 END
 
         $rules = [
             'title' => 'required|min_length[3]|max_length[200]',
@@ -1936,6 +2048,8 @@ class SellerApi extends BaseApiController
             'original_price' => 'required|numeric|greater_than[0]',
             'times_used' => 'required|integer|greater_than_equal_to[0]',
             'condition_description' => 'required',
+            // Gemini-F4_2026-11-28
+            'defects_declarations' => 'required',
             'color' => 'required',
             'dispatch_address' => 'required|min_length[5]',
             'dispatch_state' => 'required|min_length[2]',
@@ -1943,9 +2057,24 @@ class SellerApi extends BaseApiController
             'dispatch_pin_code' => 'required|regex_match[/^[0-9]{6}$/]',
         ];
 
+        // Gemini-F4_2026-11-28 START
+        // if (!$this->validate($rules, $mappedData)) {
+        //     return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => $this->validator->getErrors()], 422);
+        // }
         if (!$this->validate($rules, $mappedData)) {
             return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => $this->validator->getErrors()], 422);
         }
+        if (trim((string) ($mappedData['defects_declarations'] ?? '')) === '') {
+            return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['defects_declarations' => 'Any Defects / Declarations is required']], 422);
+        }
+        // Gemini-F4_2026-11-28 END
+
+        // Gemini-F2_2026-11-28 START
+        $locationErrors = self::validateLocationFields($mappedData, true);
+        if (!empty($locationErrors)) {
+            return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => $locationErrors], 422);
+        }
+        // Gemini-F2_2026-11-28 END
 
         // Validate product images for update (ensure at least one image remains)
         $existingImages = $db->table('product_images')->where('product_id', $id)->countAllResults();
@@ -2273,6 +2402,11 @@ class SellerApi extends BaseApiController
                 $snapshotFields = [
                     'title',
                     'description',
+                    // Gemini-F4_2026-11-28 START
+                    'inclusions',
+                    'exclusions',
+                    'defects_declarations',
+                    // Gemini-F4_2026-11-28 END
                     'listing_type',
                     'listing_type_category',
                     'product_type',
@@ -2370,6 +2504,11 @@ class SellerApi extends BaseApiController
                 $snapshotFields = [
                     'title',
                     'description',
+                    // Gemini-F4_2026-11-28 START
+                    'inclusions',
+                    'exclusions',
+                    'defects_declarations',
+                    // Gemini-F4_2026-11-28 END
                     'listing_type',
                     'listing_type_category',
                     'product_type',
@@ -2435,6 +2574,19 @@ class SellerApi extends BaseApiController
 
         // Update product
         $db->table('products')->where('id', $id)->update($updateData);
+
+        // Gemini-F2_2026-11-28 START
+        // Add custom "Others" location only when update results in an immediately approved product.
+        $effectiveStatus = $updateData['status'] ?? $product['status'] ?? 'pending';
+        if (!$isPendingEdit && $effectiveStatus === 'approved') {
+            self::syncAllowedLocation(
+                $db,
+                $updateData['dispatch_state'] ?? $product['dispatch_state'] ?? '',
+                $updateData['dispatch_city'] ?? $product['dispatch_city'] ?? '',
+                true
+            );
+        }
+        // Gemini-F2_2026-11-28 END
 
         $message = $isPendingEdit ? 'Edit request submitted for admin approval' : 'Product updated successfully';
         return $this->respond(['success' => true, 'message' => $message]);
@@ -2715,23 +2867,236 @@ class SellerApi extends BaseApiController
 
         foreach ($data as $key => $value) {
             // Skip keys we already handled or that shouldn't be in products table
-            if (in_array($key, ['category_id', 'sub_category_id', 'listing_type_category', 'product_type', 'images', 'product_images', 'jwt_user', 'deleted_images_ids', 'temp_images', 'bill_images', 'retained_bill_images', 'removed_temp_images', 'retained_images']))
+            // Gemini-F2_2026-11-28 START
+            // if (in_array($key, ['category_id', 'sub_category_id', 'listing_type_category', 'product_type', 'images', 'product_images', 'jwt_user', 'deleted_images_ids', 'temp_images', 'bill_images', 'retained_bill_images', 'removed_temp_images', 'retained_images']))
+            //     continue;
+            if (in_array($key, ['category_id', 'sub_category_id', 'listing_type_category', 'product_type', 'images', 'product_images', 'jwt_user', 'deleted_images_ids', 'temp_images', 'bill_images', 'retained_bill_images', 'removed_temp_images', 'retained_images', 'dispatch_state_mode', 'dispatch_city_mode', 'custom_dispatch_state', 'custom_dispatch_city']))
                 continue;
+            // Gemini-F2_2026-11-28 END
 
             $dbKey = $fieldMap[$key] ?? $key;
 
             // Handle boolean/checkbox fields and specifications
+            // Gemini-F4_2026-11-28 START
+            // if ($key === 'has_bill' || $key === 'allow_alter_fitting') {
+            //     $updateData[$dbKey] = $value ? 1 : 0;
+            // } elseif ($key === 'specifications') {
+            //     $updateData[$dbKey] = is_array($value) || is_object($value) ? json_encode($value) : $value;
+            // } else {
+            //     $updateData[$dbKey] = $value;
+            // }
             if ($key === 'has_bill' || $key === 'allow_alter_fitting') {
                 $updateData[$dbKey] = $value ? 1 : 0;
             } elseif ($key === 'specifications') {
                 $updateData[$dbKey] = is_array($value) || is_object($value) ? json_encode($value) : $value;
+            } elseif (in_array($dbKey, ['inclusions', 'exclusions'], true)) {
+                $trimmed = is_string($value) ? trim($value) : '';
+                $updateData[$dbKey] = $trimmed !== '' ? $trimmed : null;
+            } elseif ($dbKey === 'defects_declarations') {
+                $updateData[$dbKey] = is_string($value) ? trim($value) : '';
             } else {
                 $updateData[$dbKey] = $value;
             }
+            // Gemini-F4_2026-11-28 END
         }
+
+        // Gemini-F2_2026-11-28 START
+        if (isset($updateData['dispatch_state']) || isset($updateData['dispatch_city'])) {
+            [$resolvedState, $resolvedCity] = self::syncAllowedLocation(
+                $db,
+                (string)($updateData['dispatch_state'] ?? ''),
+                (string)($updateData['dispatch_city'] ?? ''),
+                false
+            );
+            if (isset($updateData['dispatch_state'])) {
+                $updateData['dispatch_state'] = $resolvedState;
+            }
+            if (isset($updateData['dispatch_city'])) {
+                $updateData['dispatch_city'] = $resolvedCity;
+            }
+        }
+        // Gemini-F2_2026-11-28 END
 
         return $updateData;
     }
+
+    // Gemini-F2_2026-11-28 START
+    /**
+     * Normalize whitespace in a user-entered location name.
+     */
+    public static function normalizeLocationText(string $value): string
+    {
+        $clean = strip_tags($value);
+        $clean = preg_replace('/\s+/', ' ', trim($clean));
+        return $clean ?? '';
+    }
+
+    /**
+     * Format a newly introduced location name cleanly while preserving intentional mixed casing.
+     */
+    private static function formatLocationLabel(string $value): string
+    {
+        $clean = self::normalizeLocationText($value);
+        if ($clean === '') {
+            return '';
+        }
+        $lower = function_exists('mb_strtolower') ? mb_strtolower($clean, 'UTF-8') : strtolower($clean);
+        $upper = function_exists('mb_strtoupper') ? mb_strtoupper($clean, 'UTF-8') : strtoupper($clean);
+        if ($clean === $lower || $clean === $upper) {
+            return function_exists('mb_convert_case')
+                ? mb_convert_case($clean, MB_CASE_TITLE, 'UTF-8')
+                : ucwords($lower);
+        }
+        return $clean;
+    }
+
+    /**
+     * Validate dispatch_state and dispatch_city inputs (rejecting blank, literal "others", or unsafe chars).
+     */
+    public static function validateLocationFields(array $data, bool $requireBoth = true): array
+    {
+        $errors = [];
+        foreach (['dispatch_state' => 'State', 'dispatch_city' => 'City'] as $field => $label) {
+            $present = array_key_exists($field, $data);
+            if (!$present) {
+                if ($requireBoth) {
+                    $errors[$field] = "{$label} is required";
+                }
+                continue;
+            }
+
+            $val = self::normalizeLocationText((string)($data[$field] ?? ''));
+            $len = function_exists('mb_strlen') ? mb_strlen($val, 'UTF-8') : strlen($val);
+            if ($val === '' || $len < 2) {
+                $errors[$field] = "{$label} must be at least 2 characters";
+            } elseif ($len > 100) {
+                $errors[$field] = "{$label} must not exceed 100 characters";
+            } elseif (in_array(strtolower($val), ['other', 'others'], true)) {
+                $errors[$field] = "Please enter a valid {$label} name instead of '{$val}'";
+            } elseif (!preg_match('/^[\p{L}0-9\s\.\-\&\'\(\)\/,]+$/u', $val)) {
+                $errors[$field] = "{$label} contains invalid characters";
+            }
+        }
+        return $errors;
+    }
+
+    /**
+     * Fetch active States and State->City options from allowed_locations for upload/edit dropdowns.
+     */
+    public static function getLocationMasterOptions($db): array
+    {
+        if (!$db->tableExists('allowed_locations')) {
+            return ['states' => [], 'state_cities' => []];
+        }
+
+        $rows = $db->table('allowed_locations')
+            ->select('state, city')
+            ->where('is_active', 1)
+            ->orderBy('state', 'ASC')
+            ->orderBy('city', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $stateLabels = [];
+        $stateCitiesMap = [];
+
+        foreach ($rows as $row) {
+            $rawState = self::normalizeLocationText((string)($row['state'] ?? ''));
+            $rawCity = self::normalizeLocationText((string)($row['city'] ?? ''));
+            if ($rawState === '') {
+                continue;
+            }
+            $stateKey = strtolower($rawState);
+            if (!isset($stateLabels[$stateKey])) {
+                $stateLabels[$stateKey] = $rawState;
+                $stateCitiesMap[$stateKey] = [];
+            }
+            if ($rawCity !== '') {
+                $cityKey = strtolower($rawCity);
+                if (!isset($stateCitiesMap[$stateKey][$cityKey])) {
+                    $stateCitiesMap[$stateKey][$cityKey] = $rawCity;
+                }
+            }
+        }
+
+        $states = array_values($stateLabels);
+        natcasesort($states);
+        $states = array_values($states);
+
+        $stateCities = [];
+        foreach ($stateLabels as $sKey => $sLabel) {
+            $cities = array_values($stateCitiesMap[$sKey]);
+            natcasesort($cities);
+            $stateCities[$sLabel] = array_values($cities);
+        }
+
+        return [
+            'states' => $states,
+            'state_cities' => $stateCities,
+        ];
+    }
+
+    /**
+     * Resolve canonical State/City casing from allowed_locations and optionally insert missing pairs
+     * once approved (or auto-approved) by Admin / SuperAdmin.
+     */
+    public static function syncAllowedLocation($db, ?string $state, ?string $city, bool $insertIfMissing = false, string $country = 'India'): array
+    {
+        $cleanState = self::normalizeLocationText((string)$state);
+        $cleanCity = self::normalizeLocationText((string)$city);
+
+        if ($cleanState === '' && $cleanCity === '') {
+            return ['', ''];
+        }
+
+        $hasTable = $db->tableExists('allowed_locations');
+        $resolvedState = self::formatLocationLabel($cleanState);
+        $resolvedCity = self::formatLocationLabel($cleanCity);
+
+        if (!$hasTable) {
+            return [$resolvedState, $resolvedCity];
+        }
+
+        // Reuse existing canonical state label if present case-insensitively
+        if ($cleanState !== '') {
+            $stateRow = $db->query(
+                "SELECT state FROM allowed_locations WHERE LOWER(TRIM(state)) = ? ORDER BY is_active DESC, id ASC LIMIT 1",
+                [strtolower($cleanState)]
+            )->getRowArray();
+            if ($stateRow && !empty($stateRow['state'])) {
+                $resolvedState = self::normalizeLocationText($stateRow['state']);
+            }
+        }
+
+        // Reuse existing canonical city label if exact (state, city) pair already exists
+        if ($cleanState !== '' && $cleanCity !== '') {
+            $pairRow = $db->query(
+                "SELECT state, city FROM allowed_locations WHERE LOWER(TRIM(state)) = ? AND LOWER(TRIM(city)) = ? ORDER BY is_active DESC, id ASC LIMIT 1",
+                [strtolower($resolvedState), strtolower($cleanCity)]
+            )->getRowArray();
+
+            if ($pairRow) {
+                return [
+                    self::normalizeLocationText($pairRow['state']),
+                    self::normalizeLocationText($pairRow['city']),
+                ];
+            }
+
+            if ($insertIfMissing) {
+                $db->table('allowed_locations')->insert([
+                    'country'    => $country,
+                    'pin_code'   => null,
+                    'state'      => $resolvedState,
+                    'city'       => $resolvedCity,
+                    'is_active'  => 1,
+                    'created_at' => date('Y-m-d H:i:s'),
+                ]);
+            }
+        }
+
+        return [$resolvedState, $resolvedCity];
+    }
+    // Gemini-F2_2026-11-28 END
 
     /* ═══════════════════════════════════════════════════════════
        SUBSCRIPTION PAYMENT — seller plans via PhonePe

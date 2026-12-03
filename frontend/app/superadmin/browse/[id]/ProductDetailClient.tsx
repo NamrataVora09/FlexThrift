@@ -7,7 +7,10 @@ import DashboardLayout from '@/components/layout/DashboardLayout';
 import { api } from '@/lib/api';
 
 interface Product {
-  id: number; title: string; description: string; listing_type: string;
+  // Gemini-F4_2026-11-28 START
+  // id: number; title: string; description: string; listing_type: string;
+  id: number; title: string; description: string; inclusions?: string; exclusions?: string; defects_declarations?: string; listing_type: string;
+  // Gemini-F4_2026-11-28 END
   original_price: string; selling_price: string; price: string;
   rental_cost: string; rental_deposit: string;
   brand: string; color: string; size: string; gender: string;
@@ -183,6 +186,11 @@ export default function SAProductDetailClient() {
                 </div>
 
                 {(p.condition_description || p.description) && (<><small className="text-muted d-block mb-1">Condition</small><p className="small mb-3">{p.condition_description || p.description}</p></>)}
+                {/* Gemini-F4_2026-11-28 START */}
+                {p.inclusions && (<><small className="text-muted d-block mb-1">Inclusions</small><p className="small mb-3" style={{ whiteSpace: 'pre-wrap' }}>{p.inclusions}</p></>)}
+                {p.exclusions && (<><small className="text-muted d-block mb-1">Exclusions</small><p className="small mb-3" style={{ whiteSpace: 'pre-wrap' }}>{p.exclusions}</p></>)}
+                {p.defects_declarations && (<><small className="text-muted d-block mb-1">Any Defects / Declarations</small><p className="small mb-3" style={{ whiteSpace: 'pre-wrap' }}>{p.defects_declarations}</p></>)}
+                {/* Gemini-F4_2026-11-28 END */}
 
                 {/* Dispatch */}
                 {(p.dispatch_address || p.dispatch_city) && (

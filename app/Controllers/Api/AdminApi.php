@@ -256,7 +256,10 @@ class AdminApi extends BaseApiController
         $jwtUser = $this->request->jwt_user;
         $db = \Config\Database::connect();
         $builder = $db->table('product_edit_requests r')
-            ->select('r.*, p.title as original_title, p.product_number, p.original_price, p.price, p.rental_cost, p.rental_deposit, p.listing_type, p.listing_type_category, p.category, p.color, p.used_times, p.has_bill, p.listing_type_category as listing_category_name, u.name as seller_name, u.email as seller_email, u.mobile as seller_mobile, u.seller_rating_avg, u.seller_rating_count, u.reliability_score')
+            // Gemini-F4_2026-11-28 START
+            // ->select('r.*, p.title as original_title, p.product_number, p.original_price, p.price, p.rental_cost, p.rental_deposit, p.listing_type, p.listing_type_category, p.category, p.color, p.used_times, p.has_bill, p.listing_type_category as listing_category_name, u.name as seller_name, u.email as seller_email, u.mobile as seller_mobile, u.seller_rating_avg, u.seller_rating_count, u.reliability_score')
+            ->select('r.*, p.title as original_title, p.inclusions as orig_inclusions, p.exclusions as orig_exclusions, p.defects_declarations as orig_defects_declarations, p.product_number, p.original_price, p.price, p.rental_cost, p.rental_deposit, p.listing_type, p.listing_type_category, p.category, p.color, p.used_times, p.has_bill, p.listing_type_category as listing_category_name, u.name as seller_name, u.email as seller_email, u.mobile as seller_mobile, u.seller_rating_avg, u.seller_rating_count, u.reliability_score')
+            // Gemini-F4_2026-11-28 END
             ->join('products p', 'p.id = r.product_id', 'left')
             ->join('users u', 'u.id = p.seller_id', 'left')
             ->where('r.status', 'changesPending');
@@ -280,6 +283,11 @@ class AdminApi extends BaseApiController
             $req['used_times'] = $updated['used_times'] ?? $req['used_times'] ?? 0;
             $req['usage_label'] = $updated['usage_label'] ?? $req['usage_label'] ?? 'Uses';
             $req['description'] = $updated['description'] ?? $updated['condition_description'] ?? '';
+            // Gemini-F4_2026-11-28 START
+            $req['inclusions'] = array_key_exists('inclusions', $updated) ? $updated['inclusions'] : ($req['orig_inclusions'] ?? null);
+            $req['exclusions'] = array_key_exists('exclusions', $updated) ? $updated['exclusions'] : ($req['orig_exclusions'] ?? null);
+            $req['defects_declarations'] = array_key_exists('defects_declarations', $updated) ? $updated['defects_declarations'] : ($req['orig_defects_declarations'] ?? null);
+            // Gemini-F4_2026-11-28 END
 
             // Fetch images: temp_images first, then original non-deleted product images
             $tempImages = json_decode($req['temp_images'] ?? '[]', true) ?: [];
@@ -534,6 +542,15 @@ class AdminApi extends BaseApiController
                 return $this->respond(['success' => false, 'message' => 'Failed to update product'], 500);
             }
 
+            // Gemini-F2_2026-11-28 START
+            SellerApi::syncAllowedLocation(
+                $db,
+                $productUpdateData['dispatch_state'] ?? '',
+                $productUpdateData['dispatch_city'] ?? '',
+                true
+            );
+            // Gemini-F2_2026-11-28 END
+
             // Handle new temp images - move from temp to permanent location
             $tempImages = json_decode($request['temp_images'] ?? '[]', true);
             if (!empty($tempImages)) {
@@ -711,7 +728,10 @@ class AdminApi extends BaseApiController
             $previousData = json_decode($product['previous_data'], true);
             if (is_array($previousData)) {
                 $restoreFields = [
-                    'title', 'description', 'listing_type', 'listing_type_category',
+                    // Gemini-F4_2026-11-28 START
+                    // 'title', 'description', 'listing_type', 'listing_type_category',
+                    'title', 'description', 'inclusions', 'exclusions', 'defects_declarations', 'listing_type', 'listing_type_category',
+                    // Gemini-F4_2026-11-28 END
                     'product_type', 'category', 'sub_category', 'color', 'gender',
                     'used_times', 'original_price', 'price', 'rental_cost', 'rental_deposit',
                     'dispatch_address', 'dispatch_city', 'dispatch_state', 'dispatch_pin_code',
