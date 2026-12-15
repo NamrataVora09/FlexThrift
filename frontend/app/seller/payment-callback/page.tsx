@@ -3,6 +3,8 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+// Gemini-F5_2026-12-15
+import { trackEvent } from '@/lib/analytics';
 
 type PayStatus = 'verifying' | 'success' | 'failed' | 'pending';
 
@@ -17,6 +19,8 @@ function SellerPaymentCallbackInner() {
 
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Gemini-F5_2026-12-15
+  const trackedPurchaseRef = useRef(false);
 
   const clearTimers = () => {
     if (pollRef.current) clearInterval(pollRef.current);
@@ -40,6 +44,16 @@ function SellerPaymentCallbackInner() {
       setProgress(100);
       setStatus('success');
       setMessage(data.message || 'Payment successful! Subscription activated.');
+      // Gemini-F5_2026-12-15 START
+      if (!trackedPurchaseRef.current) {
+        trackedPurchaseRef.current = true;
+        trackEvent('purchase', {
+          currency: 'INR',
+          transaction_id: merchantOrderId,
+          purchase_type: 'seller_subscription',
+        });
+      }
+      // Gemini-F5_2026-12-15 END
       setTimeout(() => router.push('/seller/subscriptions?success=' + encodeURIComponent('Your subscription is now active!')), 2000);
     } else if (data.status === 'failed') {
       clearTimers();

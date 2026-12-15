@@ -1691,6 +1691,38 @@ class SharedApi extends BaseApiController
     public function landingContent()
     {
         $db = \Config\Database::connect();
+        // Gemini-F5_2026-12-15 START
+        // OLD CODE — retained for reference
+        // $rows = $db->table('system_settings')
+        //     ->whereIn('setting_key', [
+        //         'hero_slides',
+        //         'display_categories',
+        //         'cta_title',
+        //         'cta_subtitle',
+        //         'footer_description',
+        //         'section_title_categories',
+        //         'section_title_products',
+        //         'footer_quick_links',
+        //         'footer_policy_links',
+        //         'footer_social_links',
+        //         'footer_sections',
+        //         'footer_category_links',
+        //         'footer_section_titles',
+        //         'how_it_works_steps',
+        //         'stats_banner',
+        //         'trust_features',
+        //         'testimonials',
+        //         'enable_zone_restriction',
+        //         'aot_sections',
+        //         'category_cards',
+        //         'buyer_dashboard_subtitle',
+        //         'seller_dashboard_subtitle',
+        //         'global_system_lock',
+        //         'site_name',
+        //         'registration_terms'
+        //     ])
+        //     ->get()->getResultArray();
+        // NEW CODE — expose non-secret GA4 configuration to public SystemContext
         $rows = $db->table('system_settings')
             ->whereIn('setting_key', [
                 'hero_slides',
@@ -1717,9 +1749,12 @@ class SharedApi extends BaseApiController
                 'seller_dashboard_subtitle',
                 'global_system_lock',
                 'site_name',
-                'registration_terms'
+                'registration_terms',
+                'ga4_enabled',
+                'ga4_measurement_id'
             ])
             ->get()->getResultArray();
+        // Gemini-F5_2026-12-15 END
         $content = [];
         foreach ($rows as $r)
             $content[$r['setting_key']] = $r['setting_value'];

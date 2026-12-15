@@ -5,6 +5,10 @@ import DashboardLayout from '@/components/layout/DashboardLayout';
 import { api } from '@/lib/api';
 import { useToast } from '@/lib/toast';
 import { confirmToast } from '@/lib/toast-utils';
+// Gemini-F5_2026-12-15 START
+import { useSystem } from '@/lib/system-context';
+import { GA4_MEASUREMENT_ID_REGEX } from '@/lib/analytics';
+// Gemini-F5_2026-12-15 END
 
 const inputStyle: React.CSSProperties = { background: '#f8f9fa', border: '1px solid #e7eaf3', borderRadius: '0.5rem', padding: '0.6rem 1rem', fontSize: '0.875rem' };
 const btnGold: React.CSSProperties = { background: '#ffc63a', color: '#fff', fontWeight: 600, border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1.5rem' };
@@ -45,6 +49,8 @@ function Toggle({ label, desc, settingKey, settings, update }: { label: string; 
 
 export default function SettingsClient() {
   const { toastSuccess, toastError } = useToast();
+  // Gemini-F5_2026-12-15
+  const { refreshSettings } = useSystem();
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -63,17 +69,52 @@ export default function SettingsClient() {
 
   const update = (key: string, val: string) => setSettings(s => ({ ...s, [key]: val }));
 
+  // Gemini-F5_2026-12-15 START
+  // OLD CODE — retained for reference
+  // const handleSave = async (e: React.FormEvent) => {
+  //   e.preventDefault();
+  //   setSaving(true);
+  //   const res = await api.post('/superadmin/update-settings', settings);
+  //   setSaving(false);
+  //   if (res.success) {
+  //     toastSuccess('settings_save_success', 'Settings saved successfully!');
+  //   } else {
+  //     toastError('settings_save_error', res.message || 'Failed to save settings');
+  //   }
+  // };
+  // NEW CODE — validate GA4 Measurement ID and sync SystemContext after save
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedGaId = (settings.ga4_measurement_id || '').trim().toUpperCase();
+    const gaEnabled = settings.ga4_enabled === '1' || settings.ga4_enabled === 'true';
+
+    if (cleanedGaId && !GA4_MEASUREMENT_ID_REGEX.test(cleanedGaId)) {
+      toastError('settings_save_error', 'GA4 Measurement ID must look like G-XXXXXXXXXX (letters and digits only).');
+      return;
+    }
+    if (gaEnabled && !cleanedGaId) {
+      toastError('settings_save_error', 'Please enter a valid GA4 Measurement ID before enabling GA4.');
+      return;
+    }
+
+    const payload = {
+      ...settings,
+      ga4_measurement_id: cleanedGaId,
+      ga4_enabled: gaEnabled ? '1' : '0',
+    };
+
     setSaving(true);
-    const res = await api.post('/superadmin/update-settings', settings);
+    const res = await api.post('/superadmin/update-settings', payload);
     setSaving(false);
     if (res.success) {
+      setSettings(payload);
+      await refreshSettings();
       toastSuccess('settings_save_success', 'Settings saved successfully!');
     } else {
       toastError('settings_save_error', res.message || 'Failed to save settings');
     }
   };
+  // Gemini-F5_2026-12-15 END
 
   const handleBulkDelete = () => {
     if (!fromDate || !toDate) {
@@ -137,6 +178,36 @@ export default function SettingsClient() {
               </div>
             </div>
           </Section>
+
+          {/* Gemini-F5_2026-12-15 START */}
+          <Section title="Google Analytics (GA4)" icon="bi-graph-up-arrow">
+            <div className="row g-3">
+              <div className="col-12">
+                <Toggle
+                  label="Enable Google Analytics (GA4)"
+                  desc="Track website footfall, full page navigation journeys, and key marketplace events. Logged-in Admin and SuperAdmin accounts are automatically excluded."
+                  settingKey="ga4_enabled"
+                  settings={settings}
+                  update={update}
+                />
+              </div>
+              <div className="col-md-6">
+                <label className="form-label fw-semibold">GA4 Measurement ID</label>
+                <input
+                  className="form-control"
+                  style={inputStyle}
+                  value={settings.ga4_measurement_id || ''}
+                  onChange={(e) => update('ga4_measurement_id', e.target.value.toUpperCase())}
+                  placeholder="G-XXXXXXXXXX"
+                  maxLength={24}
+                />
+                <small className="text-muted">
+                  Found in Google Analytics → Admin → Data Streams → Web stream details. Use a separate ID (or keep disabled) on UAT.
+                </small>
+              </div>
+            </div>
+          </Section>
+          {/* Gemini-F5_2026-12-15 END */}
 
           {/* ── Platform Rules ── */}
           <Section title="Platform Rules" icon="bi-sliders">

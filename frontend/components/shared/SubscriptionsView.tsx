@@ -6,6 +6,8 @@ import DashboardLayout from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/lib/auth-context';
 import PageHeader from './PageHeader';
 import { api } from '@/lib/api';
+// Gemini-F5_2026-12-15
+import { trackEvent } from '@/lib/analytics';
 
 interface Plan { id: number; name: string; user_type?: string; plan_type: string; limit_value: number; duration_hours: number; price: string; base_price?: string; features?: string; is_featured?: number | string; is_most_selected?: number | string; }
 interface ActiveSub { plan_name: string; plan_type: string; plan_user_type?: string; limit_value: number; price: string; starts_at: string; expires_at: string; usage_count: number; duration_hours: number; }
@@ -199,6 +201,16 @@ export default function SubscriptionsView({ role, userType }: Props) {
         setCheckoutLoading(false);
         const activateRes = await api.post(`/${role}/activate-free-plan/${plan.id}`, {});
         if (activateRes.success) {
+          // Gemini-F5_2026-12-15 START
+          trackEvent('purchase', {
+            currency: 'INR',
+            value: 0,
+            transaction_id: `free_plan_${plan.id}_${Date.now()}`,
+            purchase_type: `${role}_subscription_free`,
+            plan_id: plan.id,
+            plan_name: plan.name,
+          });
+          // Gemini-F5_2026-12-15 END
           setFlashMsg({ text: 'Plan activated successfully!', ok: true });
           // Reload data
           api.get<SubData>(`/${role}/subscriptions/${userType}`).then((res) => {
@@ -287,13 +299,24 @@ export default function SubscriptionsView({ role, userType }: Props) {
       callback_url: callbackUrl,
     });
     if (res.success && res.data?.redirect_url) {
+      // Gemini-F5_2026-12-15 START
+      trackEvent('begin_checkout', {
+        currency: 'INR',
+        value: displayTotal,
+        checkout_type: `${role}_subscription`,
+        plan_id: selectedPlan.id,
+        plan_name: selectedPlan.name,
+        transaction_id: res.data.merchant_order_id,
+        transport_type: 'beacon',
+      });
+      // Gemini-F5_2026-12-15 END
       window.location.href = res.data.redirect_url;
     } else {
       setFlashMsg({ text: res.message || 'Failed to initiate payment. Please try again.', ok: false });
       setPaying(false);
       setModalOpen(false);
     }
-  }, [checkoutData, selectedPlan, appliedCoupon, role, useReferral]);
+  }, [checkoutData, selectedPlan, appliedCoupon, role, useReferral, displayTotal]);
 
   if (loading) return (
     <DashboardLayout requiredRoles={[role, 'super_admin', 'admin']}>
