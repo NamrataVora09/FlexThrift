@@ -82,11 +82,22 @@ export function initGtagConfig(measurementId: string): void {
   if (!initializedIds.has(measurementId)) {
     const w = getAnalyticsWindow();
     w.dataLayer = w.dataLayer || [];
+    // Gemini-F5_2026-12-15 START
+    // OLD CODE — retained for reference (plain Array from ...args is ignored by gtag.js)
+    // if (typeof w.gtag !== 'function') {
+    //   w.gtag = function gtag(...args: unknown[]) {
+    //     w.dataLayer!.push(args);
+    //   };
+    // }
+    // NEW CODE — gtag.js strictly requires native `arguments` objects in dataLayer
     if (typeof w.gtag !== 'function') {
-      w.gtag = function gtag(...args: unknown[]) {
-        w.dataLayer!.push(args);
+      // eslint-disable-next-line prefer-rest-params
+      w.gtag = function gtag() {
+        // eslint-disable-next-line prefer-rest-params
+        w.dataLayer!.push(arguments);
       };
     }
+    // Gemini-F5_2026-12-15 END
 
     w.gtag('js', new Date());
     w.gtag('config', measurementId, {

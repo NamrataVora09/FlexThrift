@@ -90,6 +90,7 @@ export default function GoogleAnalytics() {
   return (
     <>
       <Script
+        id="ga4-gtag-script"
         src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(effectiveMeasurementId)}`}
         strategy="afterInteractive"
       />
