@@ -2467,8 +2467,54 @@ class SuperAdminApi extends AdminApi
     }
 
     // ── System Settings ──────────────────────────────────
+    // Gemini-F5_2026-12-15 START
+    // OLD CODE — retained for reference
+    // public function systemSettings()
+    // {
+    //     $db = \Config\Database::connect();
+    //     $rows = $db->table('system_settings')->get()->getResultArray();
+    //     $settings = [];
+    //     foreach ($rows as $r) $settings[$r['setting_key']] = $r['setting_value'];
+    //     return $this->respond(['success' => true, 'data' => $settings]);
+    // }
+    //
+    // public function updateSettings()
+    // {
+    //     $db = \Config\Database::connect();
+    //     $data = $this->request->getPost() ?: $this->request->getJSON(true) ?: [];
+    //
+    //     $intFields = [
+    //         'min_rental_days',
+    //         'offer_acceptance_limit_days',
+    //         'seller_rating_period_days',
+    //         'seller_rejection_window_hours',
+    //         'buyer_rating_period_days'
+    //     ];
+    //
+    //     foreach ($data as $key => $value) {
+    //         if (in_array($key, $intFields)) {
+    //             $valInt = filter_var($value, FILTER_VALIDATE_INT);
+    //             if ($valInt === false || $valInt < 1) {
+    //                 $fieldName = ucwords(str_replace('_', ' ', $key));
+    //                 return $this->respond(['success' => false, 'message' => "{$fieldName} must be an integer greater than or equal to 1."], 400);
+    //             }
+    //             $value = (string)$valInt;
+    //         }
+    //
+    //         $exists = $db->table('system_settings')->where('setting_key', $key)->countAllResults();
+    //         if ($exists) $db->table('system_settings')->where('setting_key', $key)->update(['setting_value' => $value, 'updated_at' => date('Y-m-d H:i:s')]);
+    //         else $db->table('system_settings')->insert(['setting_key' => $key, 'setting_value' => $value, 'updated_at' => date('Y-m-d H:i:s')]);
+    //     }
+    //     return $this->respond(['success' => true, 'message' => 'Settings saved successfully.']);
+    // }
+    // NEW CODE — enforce super_admin authorization and validate GA4 configuration fields
     public function systemSettings()
     {
+        $jwtUser = $this->request->jwt_user ?? [];
+        if (($jwtUser['role'] ?? '') !== 'super_admin') {
+            return $this->respond(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
         $db = \Config\Database::connect();
         $rows = $db->table('system_settings')->get()->getResultArray();
         $settings = [];
@@ -2478,6 +2524,11 @@ class SuperAdminApi extends AdminApi
 
     public function updateSettings()
     {
+        $jwtUser = $this->request->jwt_user ?? [];
+        if (($jwtUser['role'] ?? '') !== 'super_admin') {
+            return $this->respond(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
         $db = \Config\Database::connect();
         $data = $this->request->getPost() ?: $this->request->getJSON(true) ?: [];
 
@@ -2489,6 +2540,7 @@ class SuperAdminApi extends AdminApi
             'buyer_rating_period_days'
         ];
 
+        $normalized = [];
         foreach ($data as $key => $value) {
             if (in_array($key, $intFields)) {
                 $valInt = filter_var($value, FILTER_VALIDATE_INT);
@@ -2497,14 +2549,28 @@ class SuperAdminApi extends AdminApi
                     return $this->respond(['success' => false, 'message' => "{$fieldName} must be an integer greater than or equal to 1."], 400);
                 }
                 $value = (string)$valInt;
+            } elseif ($key === 'ga4_enabled') {
+                $value = ($value === '1' || $value === 1 || $value === true || $value === 'true') ? '1' : '0';
+            } elseif ($key === 'ga4_measurement_id') {
+                $value = strtoupper(trim((string) $value));
+                if ($value !== '' && !preg_match('/^G-[A-Z0-9]{4,20}$/', $value)) {
+                    return $this->respond([
+                        'success' => false,
+                        'message' => 'GA4 Measurement ID must follow the format G-XXXXXXXXXX (letters and digits only).'
+                    ], 400);
+                }
             }
+            $normalized[$key] = $value;
+        }
 
+        foreach ($normalized as $key => $value) {
             $exists = $db->table('system_settings')->where('setting_key', $key)->countAllResults();
             if ($exists) $db->table('system_settings')->where('setting_key', $key)->update(['setting_value' => $value, 'updated_at' => date('Y-m-d H:i:s')]);
             else $db->table('system_settings')->insert(['setting_key' => $key, 'setting_value' => $value, 'updated_at' => date('Y-m-d H:i:s')]);
         }
         return $this->respond(['success' => true, 'message' => 'Settings saved successfully.']);
     }
+    // Gemini-F5_2026-12-15 END
 
     /* Mark all expired-pending offers as 'missed' in the DB */
     public function markMissedOffers()

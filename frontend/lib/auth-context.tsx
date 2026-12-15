@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
 import { api } from './api';
+// Gemini-F5_2026-12-15
+import { isExcludedGaRole, trackEvent } from './analytics';
 
 interface User {
   id: number;
@@ -110,6 +112,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const res = await api.post<{ user: User; token: string }>('/auth/login', { email, password });
     if (res.success && res.data) {
       setAuth(res.data.user, res.data.token);
+      // Gemini-F5_2026-12-15 START
+      if (!isExcludedGaRole(res.data.user.role)) {
+        trackEvent('login', {
+          method: 'password',
+          user_role: res.data.user.user_type || res.data.user.role || 'user',
+        });
+      }
+      // Gemini-F5_2026-12-15 END
       return { success: true };
     }
     return { success: false, message: res.message };
@@ -134,6 +144,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const res = await api.post<{ user: User; token: string }>('/auth/verify-otp', { email, otp });
     if (res.success && res.data) {
       setAuth(res.data.user, res.data.token);
+      // Gemini-F5_2026-12-15 START
+      if (!isExcludedGaRole(res.data.user.role)) {
+        trackEvent('login', {
+          method: 'email_otp',
+          user_role: res.data.user.user_type || res.data.user.role || 'user',
+        });
+      }
+      // Gemini-F5_2026-12-15 END
       return { success: true };
     }
     return { success: false, message: res.message };
@@ -141,6 +159,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(async (data: RegisterData) => {
     const res = await api.post('/auth/register', data);
+    // Gemini-F5_2026-12-15 START
+    if (res.success) {
+      trackEvent('sign_up', {
+        method: 'email_otp',
+        account_type: data.user_type || 'both',
+      });
+    }
+    // Gemini-F5_2026-12-15 END
     return { success: res.success, message: res.message };
   }, []);
 

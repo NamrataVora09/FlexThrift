@@ -34,6 +34,8 @@ export async function generateMetadata(): Promise<Metadata> {
 import GeolocationBlocker from '@/components/shared/GeolocationBlocker';
 import SystemLockBlocker from '@/components/shared/SystemLockBlocker';
 import PopupAdManager from '@/components/shared/PopupAdManager';
+// Gemini-F5_2026-12-15
+import GoogleAnalytics from '@/components/shared/GoogleAnalytics';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -59,6 +61,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
+        {/* Gemini-F5_2026-12-15 START */}
+        {/* OLD CODE — retained for reference
         <SystemProvider>
           <AuthProvider>
             <SystemLockBlocker>
@@ -69,6 +73,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </SystemLockBlocker>
           </AuthProvider>
         </SystemProvider>
+        */}
+        <SystemProvider>
+          <AuthProvider>
+            <GoogleAnalytics />
+            <SystemLockBlocker>
+              <GeolocationBlocker>
+                {children}
+                <PopupAdManager />
+              </GeolocationBlocker>
+            </SystemLockBlocker>
+          </AuthProvider>
+        </SystemProvider>
+        {/* Gemini-F5_2026-12-15 END */}
         <ToastProvider />
         <BootstrapClient />
       </body>

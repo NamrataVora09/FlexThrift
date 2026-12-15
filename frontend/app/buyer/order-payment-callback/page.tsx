@@ -3,6 +3,8 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+// Gemini-F5_2026-12-15
+import { trackEvent } from '@/lib/analytics';
 
 type PayStatus = 'verifying' | 'success' | 'failed' | 'pending';
 
@@ -18,6 +20,8 @@ function OrderPaymentCallbackInner() {
 
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Gemini-F5_2026-12-15
+  const trackedPurchaseRef = useRef(false);
 
   const clearTimers = () => {
     if (pollRef.current) clearInterval(pollRef.current);
@@ -42,6 +46,17 @@ function OrderPaymentCallbackInner() {
       setStatus('success');
       setMessage(data.message || 'Payment successful! Your order has been confirmed.');
       if (data.order_id) setOrderId(data.order_id);
+      // Gemini-F5_2026-12-15 START
+      if (!trackedPurchaseRef.current) {
+        trackedPurchaseRef.current = true;
+        trackEvent('purchase', {
+          currency: 'INR',
+          transaction_id: merchantOrderId,
+          purchase_type: 'order',
+          order_id: data.order_id || undefined,
+        });
+      }
+      // Gemini-F5_2026-12-15 END
       setTimeout(() => router.push('/buyer/my-orders?success=' + encodeURIComponent('Payment successful! Your order is confirmed.')), 2500);
     } else if (data.status === 'failed') {
       clearTimers();

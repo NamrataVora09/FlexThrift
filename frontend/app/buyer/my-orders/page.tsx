@@ -6,6 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { api } from '@/lib/api';
 import toast from 'react-hot-toast';
+// Gemini-F5_2026-12-15
+import { trackEvent } from '@/lib/analytics';
 
 interface Order {
   id: number;
@@ -82,6 +84,17 @@ function MyOrdersInner() {
     );
     setActionLoading(null);
     if (res?.success && res.data?.redirect_url) {
+      // Gemini-F5_2026-12-15 START
+      const orderObj = orders.find((o) => o.id === orderId);
+      trackEvent('begin_checkout', {
+        currency: 'INR',
+        value: Number(orderObj?.final_price || 0),
+        checkout_type: 'order',
+        order_id: orderId,
+        transaction_id: res.data.merchant_order_id,
+        transport_type: 'beacon',
+      });
+      // Gemini-F5_2026-12-15 END
       window.location.href = res.data.redirect_url;
     } else {
       toast.error(res?.message || 'Failed to initiate payment. Please try again.');

@@ -12,6 +12,8 @@ import AdBanner from '@/components/shared/AdBanner';
 import { RentalCalendar } from '@/components/shared/RentalCalendar';
 import { useToast } from '@/lib/toast';
 import { useSystem } from '@/lib/system-context';
+// Gemini-F5_2026-12-15
+import { trackEvent } from '@/lib/analytics';
 
 interface Product {
   id: number;
@@ -234,6 +236,29 @@ export default function ProductDetailClient({ product, images, similarProducts =
       }
       setInCart(isInCart(Number(product.id)));
       setInWishlist(isInWishlist(Number(product.id)));
+
+      // Gemini-F5_2026-12-15 START
+      if (!isPreview) {
+        const displayPrice = Number(
+          product.listing_type === 'sell'
+            ? (product.selling_price || product.price || product.original_price || 0)
+            : (product.rental_cost || product.price || 0)
+        );
+        trackEvent('view_item', {
+          currency: 'INR',
+          value: displayPrice,
+          items: [
+            {
+              item_id: String(product.id),
+              item_name: product.title,
+              item_category: product.category || product.listing_type,
+              item_brand: product.orignal_brand || product.seller_brand || product.brand_name || product.brand || undefined,
+              price: displayPrice,
+            },
+          ],
+        });
+      }
+      // Gemini-F5_2026-12-15 END
     }
   }, [product.id, router, product.seller_id, isPreview]);
 
@@ -371,6 +396,15 @@ export default function ProductDetailClient({ product, images, similarProducts =
     });
     setOfferLoading(false);
     if (res?.success) {
+      // Gemini-F5_2026-12-15 START
+      trackEvent('make_offer', {
+        currency: 'INR',
+        value: Number(offerForm.offer_price || 0),
+        listing_type: product.listing_type,
+        item_id: String(product.id),
+        item_name: product.title,
+      });
+      // Gemini-F5_2026-12-15 END
       setOfferSuccess(true);
       setShowOffer(false);
       // Auto-fetch seller contact after successful offer

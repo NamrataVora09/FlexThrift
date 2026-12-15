@@ -4,6 +4,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import toast from 'react-hot-toast';
+// Gemini-F5_2026-12-15
+import { trackEvent } from '@/lib/analytics';
 
 interface ChargeItem {
   name: string;
@@ -108,12 +110,23 @@ export default function CheckoutPlanPage() {
     });
 
     if (res.success && res.data?.redirect_url) {
+      // Gemini-F5_2026-12-15 START
+      trackEvent('begin_checkout', {
+        currency: 'INR',
+        value: displayTotal,
+        checkout_type: 'buyer_subscription',
+        plan_id: Number(planId),
+        plan_name: checkoutData.plan?.name,
+        transaction_id: res.data.merchant_order_id,
+        transport_type: 'beacon',
+      });
+      // Gemini-F5_2026-12-15 END
       window.location.href = res.data.redirect_url;
     } else {
       toast.error(res.message || 'Failed to initiate payment. Please try again.');
       setPaying(false);
     }
-  }, [checkoutData, planId, appliedCoupon, useReferral]);
+  }, [checkoutData, planId, appliedCoupon, useReferral, displayTotal]);
 
   /* ---- Render ---- */
   if (loading) {
