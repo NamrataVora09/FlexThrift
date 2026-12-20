@@ -1,6 +1,10 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+// Gemini-B4_2026-12-20 START
+// OLD CODE — retained for reference
+// import { useEffect, useState, useRef } from 'react';
+import { Suspense, useEffect, useState, useRef } from 'react';
+// Gemini-B4_2026-12-20 END
 import { useRouter, useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import BulkCsvUpload from '@/components/shared/BulkCsvUpload';
@@ -128,7 +132,19 @@ Blue Denim Jacket,admin@example.com,sell,2500,1800,,,Stylish denim jacket,Origin
 // Gemini-F3_2026-11-28
 const VALIDATION_SUMMARY_MSG = 'Please fix the highlighted errors before submitting.';
 
-export default function UploadProductView({ role, apiBasePath, redirectPath }: Props) {
+// Gemini-B4_2026-12-20 START
+// OLD CODE — retained for reference
+// export default function UploadProductView({ role, apiBasePath, redirectPath }: Props) {
+export default function UploadProductView(props: Props) {
+  return (
+    <Suspense fallback={null}>
+      <UploadProductViewInner {...props} />
+    </Suspense>
+  );
+}
+
+function UploadProductViewInner({ role, apiBasePath, redirectPath }: Props) {
+// Gemini-B4_2026-12-20 END
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, triggerRefresh } = useAuth();
