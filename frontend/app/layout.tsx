@@ -14,7 +14,12 @@ export async function generateMetadata(): Promise<Metadata> {
     getSeoSetting('home'),
   ]);
 
-  const siteName = content?.site_name || 'Flex Market';
+  // Gemini-B3_2026-12-20 START
+  // OLD CODE — retained for reference
+  // const siteName = content?.site_name || 'Flex Market';
+  const rawSiteName = content?.site_name || 'FlexThrift';
+  const siteName = /^flex\s*market$/i.test(rawSiteName.trim()) ? 'FlexThrift' : rawSiteName;
+  // Gemini-B3_2026-12-20 END
   const title = seo?.title || siteName;
   const description = seo?.meta_description || `Buy, Sell & Rent — ${siteName}`;
   const keywords = seo?.meta_keywords || undefined;

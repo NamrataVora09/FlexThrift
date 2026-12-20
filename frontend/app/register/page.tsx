@@ -184,7 +184,10 @@ export default function RegisterPage() {
         <form className="reg-card" onSubmit={handleSubmit}>
           <div className="reg-header">
             <h1>Create Account</h1>
-            <p>Join Flex Market today</p>
+            {/* Gemini-B3_2026-12-20 START */}
+            {/* <p>Join Flex Market today</p> */}
+            <p>Join FlexThrift today</p>
+            {/* Gemini-B3_2026-12-20 END */}
           </div>
 
           {error && <div className="alert-error">{error}</div>}
@@ -313,8 +316,11 @@ By creating an account, you agree to comply with and be bound by the following t
 Please contact our superadmin or customer support team if you have any questions.`}
             </div>*/}
 <div className="modal-body-tc"
-              dangerouslySetInnerHTML={{ 
-                __html: settings?.registration_terms || `Welcome to Flex Market!<br/><br/>
+              dangerouslySetInnerHTML={{
+                // Gemini-B3_2026-12-20 START
+                // OLD CODE — retained for reference:
+                // __html: settings?.registration_terms || `Welcome to Flex Market!<br/><br/>...`
+                __html: settings?.registration_terms || `Welcome to FlexThrift!<br/><br/>
                     By creating an account, you agree to comply with and be bound by the following terms and conditions:<br/>
                     # FlexThrift – Terms & Conditions
 1. **Subscription Requirement:** An active subscription is required for buyers to view seller contact details and for sellers to list products on FlexThrift.<br/>
@@ -323,7 +329,8 @@ Please contact our superadmin or customer support team if you have any questions
 4. **Product Upload Limit:** Once the product upload limit specified under a subscription plan is exhausted, sellers will not be able to upload additional products.<br/>
 5. **User Authenticity:** FlexThrift does not conduct background checks or guarantee the authenticity of users. Users are responsible for verifying other parties during buying and selling interactions.<br/>
 6. **Prohibited Products and Activities:** If the admin team identifies any product or activity as fraudulent, malicious, or vulgar, FlexThrift reserves the right to block or deactivate the relevant account(s) and/or product(s), irrespective of the subscription status.<br/>`
-              }} 
+                // Gemini-B3_2026-12-20 END
+              }}
             />
             {/*Namrata 17th Oct-Reg9 End*/}
             <div className="modal-footer-tc">

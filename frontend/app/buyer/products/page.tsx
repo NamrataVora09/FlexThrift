@@ -5,15 +5,27 @@ import ProductCard from './ProductCard';
 // --- ISR: Revalidate the products listing every 30 seconds ---
 export const revalidate = 30;
 
+// Gemini-B3_2026-12-20 START
+// OLD CODE — retained for reference
+// export const metadata: Metadata = {
+//   title: 'Browse Products — FlexMarket',
+//   description: 'Browse and discover luxury fashion, electronics, and lifestyle products to buy or rent on FlexMarket.',
+//   openGraph: {
+//     title: 'Browse Products — FlexMarket',
+//     description: 'Discover curated products to buy or rent.',
+//     type: 'website',
+//   },
+// };
 export const metadata: Metadata = {
-  title: 'Browse Products — FlexMarket',
-  description: 'Browse and discover luxury fashion, electronics, and lifestyle products to buy or rent on FlexMarket.',
+  title: 'Browse Products — FlexThrift',
+  description: 'Browse and discover luxury fashion, electronics, and lifestyle products to buy or rent on FlexThrift.',
   openGraph: {
-    title: 'Browse Products — FlexMarket',
+    title: 'Browse Products — FlexThrift',
     description: 'Discover curated products to buy or rent.',
     type: 'website',
   },
 };
+// Gemini-B3_2026-12-20 END
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api/v1';
 
@@ -104,7 +116,10 @@ export default async function ProductsPage({
               href="/buyer"
               style={{ fontFamily: '"Maven Pro", sans-serif', fontWeight: 800, fontSize: '1.8rem', color: '#000', textDecoration: 'none' }}
             >
-              <i className="bi bi-intersect"></i> FlexMarket
+              {/* Gemini-B3_2026-12-20 START */}
+              {/* <i className="bi bi-intersect"></i> FlexMarket */}
+              <i className="bi bi-intersect"></i> FlexThrift
+              {/* Gemini-B3_2026-12-20 END */}
             </Link>
             <div className="d-flex align-items-center gap-3">
               <Link href="/buyer/browse" className="fw-semibold text-decoration-none text-dark">

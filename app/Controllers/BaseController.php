@@ -98,7 +98,11 @@ abstract class BaseController extends Controller
             $email->initialize($emailConfig);
             $email->setNewline("\r\n");
             $email->setCRLF("\r\n");
-            $email->setFrom($config['smtp_from_email'] ?? 'noreply@flexmarket.com', $config['smtp_from_name'] ?? 'Flex Market');
+            // Gemini-B3_2026-12-20 START
+            // OLD CODE — retained for reference
+            // $email->setFrom($config['smtp_from_email'] ?? 'noreply@flexmarket.com', $config['smtp_from_name'] ?? 'Flex Market');
+            $email->setFrom($config['smtp_from_email'] ?? 'noreply@flexthrift.in', $config['smtp_from_name'] ?? 'FlexThrift');
+            // Gemini-B3_2026-12-20 END
         }
 
         return $email;

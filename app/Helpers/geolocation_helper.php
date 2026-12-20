@@ -28,7 +28,11 @@ if (!function_exists('getLocationFromIP')) {
             curl_setopt($ch, CURLOPT_URL, $url);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-            curl_setopt($ch, CURLOPT_USERAGENT, 'FlexMarket/1.0');
+            // Gemini-B3_2026-12-20 START
+            // OLD CODE — retained for reference
+            // curl_setopt($ch, CURLOPT_USERAGENT, 'FlexMarket/1.0');
+            curl_setopt($ch, CURLOPT_USERAGENT, 'FlexThrift/1.0');
+            // Gemini-B3_2026-12-20 END
 
             $response = curl_exec($ch);
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);

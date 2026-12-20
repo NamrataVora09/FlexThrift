@@ -4,6 +4,8 @@ import { useEffect, useState, useMemo } from 'react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { api } from '@/lib/api';
 import { useToast } from '@/lib/toast';
+// Gemini-B3_2026-12-20
+import { getSiteUrl, isPrivateSeoRoute } from '@/lib/seo';
 
 interface SeoSetting {
   id: number;
@@ -16,6 +18,8 @@ interface SeoSetting {
   og_title: string | null;
   og_description: string | null;
   updated_at: string;
+  // Gemini-B3_2026-12-20
+  is_public?: boolean;
 }
 
 export default function SeoSettingsView() {
@@ -24,6 +28,8 @@ export default function SeoSettingsView() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'needs_opt' | 'optimized'>('all');
+  // Gemini-B3_2026-12-20
+  const [scopeTab, setScopeTab] = useState<'public' | 'internal'>('public');
 
   // Editing state
   const [editing, setEditing] = useState<SeoSetting | null>(null);
@@ -48,19 +54,83 @@ export default function SeoSettingsView() {
     fetchSettings();
   }, []);
 
-  // Filter & Search Settings
+  // Gemini-B3_2026-12-20 START
+  // OLD CODE — retained for reference
+  // // Filter & Search Settings
+  // const filteredSettings = useMemo(() => {
+  //   return settings.filter((s) => {
+  //     const matchesSearch =
+  //       s.page_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+  //       s.route.toLowerCase().includes(searchQuery.toLowerCase()) ||
+  //       (s.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+  //       (s.meta_keywords || '').toLowerCase().includes(searchQuery.toLowerCase());
+  //
+  //     const titleLen = (s.title || '').length;
+  //     const descLen = (s.meta_description || '').length;
+  //     const needsOptimization =
+  //       titleLen < 30 || titleLen > 65 || descLen < 80 || descLen > 165 || !s.meta_keywords;
+  //
+  //     if (filterType === 'needs_opt') {
+  //       return matchesSearch && needsOptimization;
+  //     }
+  //     if (filterType === 'optimized') {
+  //       return matchesSearch && !needsOptimization;
+  //     }
+  //     return matchesSearch;
+  //   });
+  // }, [settings, searchQuery, filterType]);
+  //
+  // // Statistics calculations
+  // const stats = useMemo(() => {
+  //   const total = settings.length;
+  //   if (total === 0) return { total: 0, optimized: 0, needsOpt: 0, healthScore: 100 };
+  //
+  //   let optimizedCount = 0;
+  //   settings.forEach((s) => {
+  //     const titleLen = (s.title || '').length;
+  //     const descLen = (s.meta_description || '').length;
+  //     const hasKeywords = !!(s.meta_keywords || '').trim();
+  //     const isGood =
+  //       titleLen >= 30 && titleLen <= 65 && descLen >= 80 && descLen <= 165 && hasKeywords;
+  //     if (isGood) optimizedCount++;
+  //   });
+  //
+  //   const needsOptCount = total - optimizedCount;
+  //   const healthScore = Math.round((optimizedCount / total) * 100);
+  //
+  //   return {
+  //     total,
+  //     optimized: optimizedCount,
+  //     needsOpt: needsOptCount,
+  //     healthScore,
+  //   };
+  // }, [settings]);
+
+  const isRowPublic = (s: SeoSetting) =>
+    typeof s.is_public === 'boolean' ? s.is_public : !isPrivateSeoRoute(s.route);
+
+  const isRowOptimized = (s: SeoSetting) => {
+    const titleLen = (s.title || '').length;
+    const descLen = (s.meta_description || '').length;
+    const hasKeywords = !!(s.meta_keywords || '').trim();
+    return titleLen >= 30 && titleLen <= 65 && descLen >= 80 && descLen <= 165 && hasKeywords;
+  };
+
+  const publicSettings = useMemo(() => settings.filter(isRowPublic), [settings]);
+  const internalSettings = useMemo(() => settings.filter((s) => !isRowPublic(s)), [settings]);
+
+  const activeScopeSettings = scopeTab === 'public' ? publicSettings : internalSettings;
+
+  // Filter & Search Settings within active scope (Public SEO vs Internal Noindex)
   const filteredSettings = useMemo(() => {
-    return settings.filter((s) => {
+    return activeScopeSettings.filter((s) => {
       const matchesSearch =
         s.page_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         s.route.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (s.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
         (s.meta_keywords || '').toLowerCase().includes(searchQuery.toLowerCase());
 
-      const titleLen = (s.title || '').length;
-      const descLen = (s.meta_description || '').length;
-      const needsOptimization =
-        titleLen < 30 || titleLen > 65 || descLen < 80 || descLen > 165 || !s.meta_keywords;
+      const needsOptimization = !isRowOptimized(s);
 
       if (filterType === 'needs_opt') {
         return matchesSearch && needsOptimization;
@@ -70,23 +140,14 @@ export default function SeoSettingsView() {
       }
       return matchesSearch;
     });
-  }, [settings, searchQuery, filterType]);
+  }, [activeScopeSettings, searchQuery, filterType]);
 
-  // Statistics calculations
+  // Statistics calculations strictly over Public SEO Pages
   const stats = useMemo(() => {
-    const total = settings.length;
+    const total = publicSettings.length;
     if (total === 0) return { total: 0, optimized: 0, needsOpt: 0, healthScore: 100 };
 
-    let optimizedCount = 0;
-    settings.forEach((s) => {
-      const titleLen = (s.title || '').length;
-      const descLen = (s.meta_description || '').length;
-      const hasKeywords = !!(s.meta_keywords || '').trim();
-      const isGood =
-        titleLen >= 30 && titleLen <= 65 && descLen >= 80 && descLen <= 165 && hasKeywords;
-      if (isGood) optimizedCount++;
-    });
-
+    const optimizedCount = publicSettings.filter(isRowOptimized).length;
     const needsOptCount = total - optimizedCount;
     const healthScore = Math.round((optimizedCount / total) * 100);
 
@@ -96,7 +157,8 @@ export default function SeoSettingsView() {
       needsOpt: needsOptCount,
       healthScore,
     };
-  }, [settings]);
+  }, [publicSettings]);
+  // Gemini-B3_2026-12-20 END
 
   // Edit Handlers
   const startEdit = (setting: SeoSetting) => {
@@ -166,7 +228,12 @@ export default function SeoSettingsView() {
                   <i className="bi bi-file-earmark-code-fill" style={{ fontSize: '1.3rem' }}></i>
                 </div>
                 <div>
+                  {/* Gemini-B3_2026-12-20 START */}
+                  {/* OLD CODE — retained for reference
                   <h6 className="text-muted mb-0 small fw-semibold">Total Site Routes</h6>
+                  */}
+                  <h6 className="text-muted mb-0 small fw-semibold">Public SEO Pages</h6>
+                  {/* Gemini-B3_2026-12-20 END */}
                   <h4 className="fw-bold mb-0 mt-1" style={{ color: '#1e2022' }}>{stats.total}</h4>
                 </div>
               </div>
@@ -238,6 +305,26 @@ export default function SeoSettingsView() {
               </div>
               <div className="col-lg-8">
                 <div className="d-flex gap-2 justify-content-lg-end flex-wrap">
+                  {/* Gemini-B3_2026-12-20 START */}
+                  <button
+                    id="scope-btn-public"
+                    type="button"
+                    className={`btn btn-sm ${scopeTab === 'public' ? 'btn-dark text-white' : 'btn-light border'}`}
+                    onClick={() => { setScopeTab('public'); setFilterType('all'); }}
+                    style={{ borderRadius: '20px', padding: '6px 16px', fontWeight: 600, fontSize: '0.8rem' }}
+                  >
+                    Public SEO Pages ({publicSettings.length})
+                  </button>
+                  <button
+                    id="scope-btn-internal"
+                    type="button"
+                    className={`btn btn-sm ${scopeTab === 'internal' ? 'btn-dark text-white' : 'btn-light border'}`}
+                    onClick={() => { setScopeTab('internal'); setFilterType('all'); }}
+                    style={{ borderRadius: '20px', padding: '6px 16px', fontWeight: 600, fontSize: '0.8rem' }}
+                  >
+                    Internal / Private (Noindex: {internalSettings.length})
+                  </button>
+                  {/* OLD CODE — retained for reference
                   <button
                     id="filter-btn-all"
                     type="button"
@@ -265,6 +352,35 @@ export default function SeoSettingsView() {
                   >
                     ✅ Perfect Pages ({settings.filter(s => ((s.title || '').length >= 30 && (s.title || '').length <= 65 && (s.meta_description || '').length >= 80 && (s.meta_description || '').length <= 165 && (s.meta_keywords || '').trim())).length})
                   </button>
+                  */}
+                  <button
+                    id="filter-btn-all"
+                    type="button"
+                    className={`btn btn-sm ${filterType === 'all' ? 'btn-warning text-white' : 'btn-light border'}`}
+                    onClick={() => setFilterType('all')}
+                    style={{ borderRadius: '20px', padding: '6px 16px', fontWeight: 600, fontSize: '0.8rem' }}
+                  >
+                    All ({activeScopeSettings.length})
+                  </button>
+                  <button
+                    id="filter-btn-needs-opt"
+                    type="button"
+                    className={`btn btn-sm ${filterType === 'needs_opt' ? 'btn-warning text-white' : 'btn-light border'}`}
+                    onClick={() => setFilterType('needs_opt')}
+                    style={{ borderRadius: '20px', padding: '6px 16px', fontWeight: 600, fontSize: '0.8rem', color: filterType === 'needs_opt' ? '#fff' : '#ef4444' }}
+                  >
+                    🚨 Needs Attention ({activeScopeSettings.filter(s => !isRowOptimized(s)).length})
+                  </button>
+                  <button
+                    id="filter-btn-optimized"
+                    type="button"
+                    className={`btn btn-sm ${filterType === 'optimized' ? 'btn-warning text-white' : 'btn-light border'}`}
+                    onClick={() => setFilterType('optimized')}
+                    style={{ borderRadius: '20px', padding: '6px 16px', fontWeight: 600, fontSize: '0.8rem', color: filterType === 'optimized' ? '#fff' : '#10b981' }}
+                  >
+                    ✅ Perfect Pages ({activeScopeSettings.filter(isRowOptimized).length})
+                  </button>
+                  {/* Gemini-B3_2026-12-20 END */}
                 </div>
               </div>
             </div>
@@ -290,11 +406,18 @@ export default function SeoSettingsView() {
                     <div className="card border-0 h-100 position-relative hover-shadow" style={{ borderRadius: '0.75rem', boxShadow: '0 4px 15px rgba(0,0,0,0.04)', background: '#fff', transition: 'all 0.2s ease-in-out' }}>
                       <div className="card-body p-4 d-flex flex-column h-100">
                         {/* Page Badge & Route */}
-                        <div className="d-flex justify-content-between align-items-center mb-3">
+                        <div className="d-flex justify-content-between align-items-center mb-3 gap-2">
                           <span className="badge" style={{ background: '#f8f9fa', color: '#6c757d', padding: '6px 12px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600 }}>
                             {s.page_name}
                           </span>
-                          <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: '#888' }} className="fw-semibold">{s.route}</span>
+                          {/* Gemini-B3_2026-12-20 START */}
+                          <span className="d-flex align-items-center gap-1">
+                            {!isRowPublic(s) && (
+                              <span className="badge" style={{ background: '#fef2f2', color: '#b91c1c', fontSize: '0.68rem', fontWeight: 700 }}>Noindex</span>
+                            )}
+                            <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: '#888' }} className="fw-semibold">{s.route}</span>
+                          </span>
+                          {/* Gemini-B3_2026-12-20 END */}
                         </div>
 
                         {/* Title Display */}
@@ -469,8 +592,14 @@ export default function SeoSettingsView() {
                             <div className="d-flex align-items-center gap-2 mb-1" style={{ fontSize: '0.85rem', color: '#202124' }}>
                               <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#f1f3f4', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '0.75rem', color: '#ffc63a' }}>F</div>
                               <div>
+                                {/* Gemini-B3_2026-12-20 START */}
+                                {/* OLD CODE — retained for reference
                                 <span className="fw-normal" style={{ fontSize: '0.8rem' }}>FlexMarket</span>
                                 <div style={{ fontSize: '0.72rem', color: '#5f6368', marginTop: '-2px' }}>https://flexmarket.com{editing.route}</div>
+                                */}
+                                <span className="fw-normal" style={{ fontSize: '0.8rem' }}>FlexThrift</span>
+                                <div style={{ fontSize: '0.72rem', color: '#5f6368', marginTop: '-2px' }}>{getSiteUrl()}{editing.route}</div>
+                                {/* Gemini-B3_2026-12-20 END */}
                               </div>
                             </div>
                             <h5 className="mb-1 text-primary text-clamp-1" style={{ fontSize: '1.25rem', fontFamily: 'Roboto, sans-serif', color: '#1a0dab', fontWeight: 'normal', cursor: 'pointer', margin: 0, textDecoration: 'none' }}>
@@ -488,11 +617,19 @@ export default function SeoSettingsView() {
                             <div className="position-relative d-flex align-items-center justify-content-center bg-dark" style={{ height: 210 }}>
                               <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: 'linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0.4))', zIndex: 1 }}></div>
                               <i className="bi bi-globe" style={{ fontSize: '3rem', color: 'rgba(255,198,58,0.7)', zIndex: 2 }}></i>
+                              {/* Gemini-B3_2026-12-20 START */}
+                              {/* OLD CODE — retained for reference
                               <div className="position-absolute bottom-0 start-0 m-3 text-white fw-bold" style={{ fontSize: '0.8rem', zIndex: 2, letterSpacing: 0.5, textTransform: 'uppercase' }}>FLEXMARKET PREVIEW</div>
+                            </div>
+                            <div className="p-3 border-top" style={{ background: '#f8f9fa' }}>
+                              <div className="text-muted text-uppercase mb-1" style={{ fontSize: '0.65rem', letterSpacing: 1, fontWeight: 700 }}>FLEXMARKET.COM</div>
+                              */}
+                              <div className="position-absolute bottom-0 start-0 m-3 text-white fw-bold" style={{ fontSize: '0.8rem', zIndex: 2, letterSpacing: 0.5, textTransform: 'uppercase' }}>FLEXTHRIFT PREVIEW</div>
                             </div>
                             {/* Card Content */}
                             <div className="p-3 border-top" style={{ background: '#f8f9fa' }}>
-                              <div className="text-muted text-uppercase mb-1" style={{ fontSize: '0.65rem', letterSpacing: 1, fontWeight: 700 }}>FLEXMARKET.COM</div>
+                              <div className="text-muted text-uppercase mb-1" style={{ fontSize: '0.65rem', letterSpacing: 1, fontWeight: 700 }}>{getSiteUrl().replace(/^https?:\/\//, '').toUpperCase()}</div>
+                              {/* Gemini-B3_2026-12-20 END */}
                               <h6 className="fw-bold mb-1 text-clamp-1" style={{ fontSize: '0.88rem', color: '#1e2022' }}>
                                 {editOgTitle || editTitle || 'Please configure a title'}
                               </h6>

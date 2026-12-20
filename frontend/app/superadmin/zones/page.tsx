@@ -4,8 +4,12 @@ import ZonesView from '@/components/shared/ZonesView';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Service Zones — SuperAdmin — FlexMarket',
-  description: 'Manage service zones and delivery areas on FlexMarket.',
+  // Gemini-B3_2026-12-20 START
+  // title: 'Service Zones — SuperAdmin — FlexMarket',
+  // description: 'Manage service zones and delivery areas on FlexMarket.',
+  title: 'Service Zones — SuperAdmin — FlexThrift',
+  description: 'Manage service zones and delivery areas on FlexThrift.',
+  // Gemini-B3_2026-12-20 END
 };
 
 export default async function ZonesPage() {

@@ -14,7 +14,11 @@ interface ProductType { id: number; name: string; listing_type_id: number; creat
 interface Category { id: number; category_name?: string; name?: string; product_type_ids?: string; product_type_id?: number; applies_to?: string; field_config?: string; created_at?: string; }
 interface SubCategory { id: number; name: string; category_ids?: string; category_id?: number; applies_to?: string; field_config?: string; created_at?: string; }
 interface Color { id: number; name: string; hex_code: string; created_at?: string; }
-interface Attribute { id: number; name: string; type: string; required: number; allowed_values: string[]; placeholder?: string; listing_type_id?: number; category_id?: number; sub_category_id?: number; entity_type?: string; entity_types?: string[]; entity_ids?: (number | string)[]; created_at?: string; }
+// Gemini-B6_2026-12-20 START
+// OLD CODE — retained for reference
+// interface Attribute { id: number; name: string; type: string; required: number; allowed_values: string[]; placeholder?: string; listing_type_id?: number; category_id?: number; sub_category_id?: number; entity_type?: string; entity_types?: string[]; entity_ids?: (number | string)[]; created_at?: string; }
+interface Attribute { id: number; name: string; type: string; required: number; allowed_values: string[]; placeholder?: string; min_value?: number | null; max_value?: number | null; listing_type_id?: number; category_id?: number; sub_category_id?: number; entity_type?: string; entity_types?: string[]; entity_ids?: (number | string)[]; created_at?: string; }
+// Gemini-B6_2026-12-20 END
 interface TaxData { listing_types: ListingType[]; genders: Gender[]; product_types: ProductType[]; categories: Category[]; sub_categories: SubCategory[]; colors: Color[]; attributes: Attribute[]; }
 
 const cardHeaderStyle: React.CSSProperties = { background: '#fff', borderBottom: '2px solid #ffc63a', borderRadius: '12px 12px 0 0', padding: '1rem 1.25rem', display: 'flex', alignItems: 'center', gap: 10 };
@@ -220,6 +224,8 @@ export default function TaxonomyView() {
   const [attrSearchLt, setAttrSearchLt] = useState('');
   const [attrSearchCat, setAttrSearchCat] = useState('');
   const [attrSearchSc, setAttrSearchSc] = useState('');
+  // Gemini-B6_2026-12-20
+  const [attrAddType, setAttrAddType] = useState('');
 
   const load = useCallback(() => {
     setLoading(true);
@@ -365,7 +371,21 @@ Material,text,0,,,`,
         allowedValuesStr = item.allowed_values;
       }
       
-      setEditForm({ name: item.name, type: item.type, required: item.required, allowed_values: allowedValuesStr, placeholder: item.placeholder, entity_types: entityTypes, entity_ids: entityIds });
+      // Gemini-B6_2026-12-20 START
+      // OLD CODE — retained for reference
+      // setEditForm({ name: item.name, type: item.type, required: item.required, allowed_values: allowedValuesStr, placeholder: item.placeholder, entity_types: entityTypes, entity_ids: entityIds });
+      setEditForm({
+        name: item.name,
+        type: item.type,
+        required: item.required,
+        allowed_values: allowedValuesStr,
+        placeholder: item.placeholder,
+        min_value: item.min_value !== null && item.min_value !== undefined ? String(item.min_value) : '',
+        max_value: item.max_value !== null && item.max_value !== undefined ? String(item.max_value) : '',
+        entity_types: entityTypes,
+        entity_ids: entityIds,
+      });
+      // Gemini-B6_2026-12-20 END
     }
   };
 
@@ -503,6 +523,29 @@ Material,text,0,,,`,
       fd.append('type', editForm.type);
       fd.append('required', String(editForm.required));
       fd.append('placeholder', editForm.placeholder || '');
+      // Gemini-B6_2026-12-20 START
+      if (editForm.type === 'number') {
+        const minStr = String(editForm.min_value ?? '').trim();
+        const maxStr = String(editForm.max_value ?? '').trim();
+        if (minStr && Number.isNaN(Number(minStr))) {
+          toastError('validation_error', 'Minimum value must be a valid number');
+          return;
+        }
+        if (maxStr && Number.isNaN(Number(maxStr))) {
+          toastError('validation_error', 'Maximum value must be a valid number');
+          return;
+        }
+        if (minStr && maxStr && Number(maxStr) < Number(minStr)) {
+          toastError('validation_error', 'Maximum value must be greater than or equal to minimum value');
+          return;
+        }
+        fd.append('min_value', minStr);
+        fd.append('max_value', maxStr);
+      } else {
+        fd.append('min_value', '');
+        fd.append('max_value', '');
+      }
+      // Gemini-B6_2026-12-20 END
       // Require at least one entity type to be selected
       if (!editForm.entity_types || editForm.entity_types.length === 0) {
         toastError('validation_error', 'Please select at least one entity type (Listing Type, Category, or Sub-Category)');
@@ -881,10 +924,19 @@ Material,text,0,,,`,
                   fd.append('entity_ids[]', String(id));
                 });
               }
-              submitForm('/superadmin/add-attribute', fd); e.currentTarget.reset(); setAttrEntityTypes([]); setAttrEntityIds([]); }}>
+              // Gemini-B6_2026-12-20 START
+              // OLD CODE — retained for reference
+              // submitForm('/superadmin/add-attribute', fd); e.currentTarget.reset(); setAttrEntityTypes([]); setAttrEntityIds([]); }}>
+              submitForm('/superadmin/add-attribute', fd); e.currentTarget.reset(); setAttrEntityTypes([]); setAttrEntityIds([]); setAttrAddType(''); }}>
+              {/* Gemini-B6_2026-12-20 END */}
               <div className="col-md-3"><input name="name" className="form-control" style={inputStyle} placeholder="Attribute Name (e.g., Size)" required /></div>
               <div className="col-md-2">
+                {/* Gemini-B6_2026-12-20 START */}
+                {/* OLD CODE — retained for reference
                 <select name="type" className="form-select" style={inputStyle} required>
+                */}
+                <select name="type" className="form-select" style={inputStyle} required value={attrAddType} onChange={(e) => setAttrAddType(e.target.value)}>
+                {/* Gemini-B6_2026-12-20 END */}
                   <option value="">Select Type</option>
                   <option value="text">Text</option>
                   <option value="number">Number</option>
@@ -988,7 +1040,19 @@ Material,text,0,,,`,
                   <input className="form-control" style={inputStyle} placeholder="Select entity types" disabled />
                 )}
               </div>
+              {/* Gemini-B6_2026-12-20 START */}
+              {/* OLD CODE — retained for reference
               <div className="col-md-2"><input name="allowed_values" className="form-control" style={inputStyle} placeholder="Values (comma-separated)" /></div>
+              */}
+              {attrAddType === 'number' ? (
+                <div className="col-md-2 d-flex gap-1">
+                  <input name="min_value" type="number" step="any" className="form-control" style={inputStyle} placeholder="Min" />
+                  <input name="max_value" type="number" step="any" className="form-control" style={inputStyle} placeholder="Max" />
+                </div>
+              ) : (
+                <div className="col-md-2"><input name="allowed_values" className="form-control" style={inputStyle} placeholder="Values (comma-separated)" /></div>
+              )}
+              {/* Gemini-B6_2026-12-20 END */}
               <div className="col-md-1">
                 <select name="required" className="form-select" style={inputStyle} required>
                   <option value="0">Optional</option>
@@ -1033,7 +1097,16 @@ Material,text,0,,,`,
                     <td style={tdStyle}><strong>{a.name}</strong></td>
                     <td style={tdStyle}><span className="badge" style={{ background: 'rgba(255,198,58,0.15)', color: '#b8860b', fontWeight: 600 }}>{a.type}</span></td>
                     <td style={tdStyle}>{linkedEntity}</td>
+                    {/* Gemini-B6_2026-12-20 START */}
+                    {/* OLD CODE — retained for reference
                     <td style={tdStyle}>{a.allowed_values?.length ? a.allowed_values.join(', ') : '-'}</td>
+                    */}
+                    <td style={tdStyle}>
+                      {a.type === 'number' && (a.min_value != null || a.max_value != null)
+                        ? `${a.min_value ?? 0} – ${a.max_value ?? '∞'}`
+                        : (a.allowed_values?.length ? a.allowed_values.join(', ') : '-')}
+                    </td>
+                    {/* Gemini-B6_2026-12-20 END */}
                     <td style={tdStyle}>{a.required == 1 ? <span className="badge bg-danger">Required</span> : <span className="badge bg-secondary">Optional</span>}</td>
                     <td style={tdStyle}>{fmtDate(a.created_at)}</td>
                     <td style={tdStyle}><ActionBtns table="attributes" id={a.id} item={a} type="attribute" /></td>
@@ -1239,6 +1312,36 @@ Material,text,0,,,`,
               <input className="form-control" style={modalInputStyle} placeholder="e.g., Small, Medium, Large" value={editForm.allowed_values || ''} onChange={(e) => setEditForm({ ...editForm, allowed_values: e.target.value })} />
             </div>
           )}
+          {/* Gemini-B6_2026-12-20 START */}
+          {editForm.type === 'number' && (
+            <div className="row g-3 mb-3">
+              <div className="col-6">
+                <label style={modalLabelStyle}>Min Value</label>
+                <input
+                  type="number"
+                  step="any"
+                  className="form-control"
+                  style={modalInputStyle}
+                  placeholder="e.g., 12"
+                  value={editForm.min_value ?? ''}
+                  onChange={(e) => setEditForm({ ...editForm, min_value: e.target.value })}
+                />
+              </div>
+              <div className="col-6">
+                <label style={modalLabelStyle}>Max Value</label>
+                <input
+                  type="number"
+                  step="any"
+                  className="form-control"
+                  style={modalInputStyle}
+                  placeholder="e.g., 96"
+                  value={editForm.max_value ?? ''}
+                  onChange={(e) => setEditForm({ ...editForm, max_value: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
+          {/* Gemini-B6_2026-12-20 END */}
           <div className="mb-3">
             <div className="form-check">
               <input className="form-check-input" type="checkbox" id="attrRequired" checked={editForm.required == 1} onChange={(e) => setEditForm({ ...editForm, required: e.target.checked ? 1 : 0 })} />

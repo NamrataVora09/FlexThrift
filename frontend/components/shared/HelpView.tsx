@@ -164,7 +164,10 @@ export default function HelpView({ role }: Props) {
                       </div>
                       <div>
                         <span className="support-title">Email Address</span>
-                        <div className="support-value" style={{ fontWeight: "bold" }}>{info?.support_email || (loading ? 'Loading...' : 'info@flexmarket.com')}</div>
+                        {/* Gemini-B3_2026-12-20 START */}
+                        {/* <div className="support-value" style={{ fontWeight: "bold" }}>{info?.support_email || (loading ? 'Loading...' : 'info@flexmarket.com')}</div> */}
+                        <div className="support-value" style={{ fontWeight: "bold" }}>{info?.support_email || (loading ? 'Loading...' : 'info@flexthrift.in')}</div>
+                        {/* Gemini-B3_2026-12-20 END */}
                       </div>
                     </div>
                   </div>

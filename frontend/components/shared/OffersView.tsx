@@ -888,7 +888,10 @@ export default function OffersView({ role, apiPath, perspective, noLayout, noHea
                 <p className="text-muted mb-0">
                   {perspective === 'buyer'
                     ? 'Track offers and negotiation status with sellers.'
-                    : 'Manage buying requests and rental bookings on Flex Market'}
+                    // Gemini-B3_2026-12-20 START
+                    // : 'Manage buying requests and rental bookings on Flex Market'}
+                    : 'Manage buying requests and rental bookings on FlexThrift'}
+                    {/* Gemini-B3_2026-12-20 END */}
                 </p>
               </div>
             </div>

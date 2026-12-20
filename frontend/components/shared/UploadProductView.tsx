@@ -1,6 +1,10 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+// Gemini-B4_2026-12-20 START
+// OLD CODE — retained for reference
+// import { useEffect, useState, useRef } from 'react';
+import { Suspense, useEffect, useState, useRef } from 'react';
+// Gemini-B4_2026-12-20 END
 import { useRouter, useSearchParams } from 'next/navigation';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import BulkCsvUpload from '@/components/shared/BulkCsvUpload';
@@ -9,7 +13,41 @@ import { useToast } from '@/lib/toast';
 import { useAuth } from '@/lib/auth-context';
 import { useSystem } from '@/lib/system-context';
 
-interface Attribute { name: string; type: string; required?: boolean; options?: string; }
+// Gemini-B6_2026-12-20 START
+// OLD CODE — retained for reference
+// interface Attribute { name: string; type: string; required?: boolean; options?: string; }
+interface Attribute { name: string; type: string; required?: boolean; options?: string; min_value?: number | null; max_value?: number | null; }
+
+function validateNumericAttribute(attr: Attribute, rawVal: string): string | null {
+  const trimmed = rawVal.trim();
+  if (!trimmed) {
+    return attr.required ? `${attr.name} is required` : null;
+  }
+  if (attr.type !== 'number') {
+    return null;
+  }
+  const num = Number(trimmed);
+  if (Number.isNaN(num) || !Number.isFinite(num)) {
+    return `${attr.name} must be a valid number`;
+  }
+  const hasMin = attr.min_value !== null && attr.min_value !== undefined;
+  const hasMax = attr.max_value !== null && attr.max_value !== undefined;
+  if (hasMin && num < Number(attr.min_value)) {
+    return hasMax
+      ? `${attr.name} must be between ${attr.min_value} and ${attr.max_value}`
+      : `${attr.name} must be at least ${attr.min_value}`;
+  }
+  if (hasMax && num > Number(attr.max_value)) {
+    return hasMin
+      ? `${attr.name} must be between ${attr.min_value} and ${attr.max_value}`
+      : `${attr.name} must not exceed ${attr.max_value}`;
+  }
+  if (!hasMin && num <= 0) {
+    return `${attr.name} must be greater than 0`;
+  }
+  return null;
+}
+// Gemini-B6_2026-12-20 END
 
 interface PricingRule {
   id: number;
@@ -94,7 +132,19 @@ Blue Denim Jacket,admin@example.com,sell,2500,1800,,,Stylish denim jacket,Origin
 // Gemini-F3_2026-11-28
 const VALIDATION_SUMMARY_MSG = 'Please fix the highlighted errors before submitting.';
 
-export default function UploadProductView({ role, apiBasePath, redirectPath }: Props) {
+// Gemini-B4_2026-12-20 START
+// OLD CODE — retained for reference
+// export default function UploadProductView({ role, apiBasePath, redirectPath }: Props) {
+export default function UploadProductView(props: Props) {
+  return (
+    <Suspense fallback={null}>
+      <UploadProductViewInner {...props} />
+    </Suspense>
+  );
+}
+
+function UploadProductViewInner({ role, apiBasePath, redirectPath }: Props) {
+// Gemini-B4_2026-12-20 END
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, triggerRefresh } = useAuth();
@@ -418,6 +468,10 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
               type: attr.type,
               required: attr.required === 1,
               options: attr.allowed_values ? attr.allowed_values.join(',') : '',
+              // Gemini-B6_2026-12-20 START
+              min_value: attr.min_value ?? null,
+              max_value: attr.max_value ?? null,
+              // Gemini-B6_2026-12-20 END
             });
             seen.add(attr.name.toLowerCase());
           }
@@ -433,6 +487,10 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
               type: attr.type,
               required: attr.required === 1,
               options: attr.allowed_values ? attr.allowed_values.join(',') : '',
+              // Gemini-B6_2026-12-20 START
+              min_value: attr.min_value ?? null,
+              max_value: attr.max_value ?? null,
+              // Gemini-B6_2026-12-20 END
             });
             seen.add(attr.name.toLowerCase());
           }
@@ -448,6 +506,10 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
               type: attr.type,
               required: attr.required === 1,
               options: attr.allowed_values ? attr.allowed_values.join(',') : '',
+              // Gemini-B6_2026-12-20 START
+              min_value: attr.min_value ?? null,
+              max_value: attr.max_value ?? null,
+              // Gemini-B6_2026-12-20 END
             });
             seen.add(attr.name.toLowerCase());
           }
@@ -972,19 +1034,31 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
     }
     // Gemini-F4_2026-11-28 END
 
-    // Validate required dynamic attributes (text, number, picklist)
+    // Gemini-B6_2026-12-20 START
+    // OLD CODE — retained for reference
+    // // Validate required dynamic attributes (text, number, picklist)
+    // dynamicAttributes.forEach(attr => {
+    //   if (attr.required) {
+    //     const val = (attributeValues[attr.name] || '').trim();
+    //     if (!val) {
+    //       errors[`attr_${attr.name}`] = `${attr.name} is required`;
+    //       isValid = false;
+    //     } else if (attr.type === 'number' && isNaN(Number(val))) {
+    //       errors[`attr_${attr.name}`] = `${attr.name} must be a valid number`;
+    //       isValid = false;
+    //     }
+    //   }
+    // });
+    // Validate ALL dynamic attributes (required checks + logical numeric bounds even when optional)
     dynamicAttributes.forEach(attr => {
-      if (attr.required) {
-        const val = (attributeValues[attr.name] || '').trim();
-        if (!val) {
-          errors[`attr_${attr.name}`] = `${attr.name} is required`;
-          isValid = false;
-        } else if (attr.type === 'number' && isNaN(Number(val))) {
-          errors[`attr_${attr.name}`] = `${attr.name} must be a valid number`;
-          isValid = false;
-        }
+      const val = (attributeValues[attr.name] || '').trim();
+      const attrErr = validateNumericAttribute(attr, val);
+      if (attrErr) {
+        errors[`attr_${attr.name}`] = attrErr;
+        isValid = false;
       }
     });
+    // Gemini-B6_2026-12-20 END
 
     // Validate product images (only for new products, not edit mode)
     if (!isEditMode) {
@@ -1667,24 +1741,57 @@ export default function UploadProductView({ role, apiBasePath, redirectPath }: P
                           ))}
                         </select>
                       ) : (
-                        <input
-                          type={attr.type === 'number' ? 'number' : 'text'}
-                          className={`form-control${attrError ? ' is-invalid' : ''}`}
-                          style={inputStyle}
-                          placeholder={attr.name}
-                          value={attributeValues[attr.name] || ''}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setAttributeValues(prev => ({ ...prev, [attr.name]: val }));
-                            if (attr.required && !val.trim()) {
-                              setFieldErrors(prev => ({ ...prev, [attrKey]: `${attr.name} is required` }));
-                            } else if (attr.type === 'number' && val.trim() && isNaN(Number(val))) {
-                              setFieldErrors(prev => ({ ...prev, [attrKey]: `${attr.name} must be a valid number` }));
-                            } else {
-                              setFieldErrors(prev => { const n = { ...prev }; delete n[attrKey]; return n; });
-                            }
-                          }}
-                        />
+                        <>
+                          {/* Gemini-B6_2026-12-20 START */}
+                          {/* OLD CODE — retained for reference
+                          <input
+                            type={attr.type === 'number' ? 'number' : 'text'}
+                            className={`form-control${attrError ? ' is-invalid' : ''}`}
+                            style={inputStyle}
+                            placeholder={attr.name}
+                            value={attributeValues[attr.name] || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setAttributeValues(prev => ({ ...prev, [attr.name]: val }));
+                              if (attr.required && !val.trim()) {
+                                setFieldErrors(prev => ({ ...prev, [attrKey]: `${attr.name} is required` }));
+                              } else if (attr.type === 'number' && val.trim() && isNaN(Number(val))) {
+                                setFieldErrors(prev => ({ ...prev, [attrKey]: `${attr.name} must be a valid number` }));
+                              } else {
+                                setFieldErrors(prev => { const n = { ...prev }; delete n[attrKey]; return n; });
+                              }
+                            }}
+                          />
+                          */}
+                          <input
+                            type={attr.type === 'number' ? 'number' : 'text'}
+                            min={attr.type === 'number' ? (attr.min_value ?? 0.01) : undefined}
+                            max={attr.type === 'number' && attr.max_value != null ? attr.max_value : undefined}
+                            step={attr.type === 'number' ? 'any' : undefined}
+                            className={`form-control${attrError ? ' is-invalid' : ''}`}
+                            style={inputStyle}
+                            placeholder={attr.type === 'number' && (attr.min_value != null || attr.max_value != null)
+                              ? `${attr.name} (${attr.min_value ?? 0}–${attr.max_value ?? '∞'})`
+                              : attr.name}
+                            value={attributeValues[attr.name] || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setAttributeValues(prev => ({ ...prev, [attr.name]: val }));
+                              const err = validateNumericAttribute(attr, val);
+                              if (err) {
+                                setFieldErrors(prev => ({ ...prev, [attrKey]: err }));
+                              } else {
+                                setFieldErrors(prev => { const n = { ...prev }; delete n[attrKey]; return n; });
+                              }
+                            }}
+                          />
+                          {attr.type === 'number' && (attr.min_value != null || attr.max_value != null) && !attrError && (
+                            <small className="text-muted d-block mt-1" style={{ fontSize: '0.75rem' }}>
+                              Range: {attr.min_value ?? 0} – {attr.max_value ?? '∞'}
+                            </small>
+                          )}
+                          {/* Gemini-B6_2026-12-20 END */}
+                        </>
                       )}
                       {attrError && <small className="text-danger" style={{ fontSize: '0.8rem', marginTop: '4px', display: 'block' }}>{attrError}</small>}
                     </div>

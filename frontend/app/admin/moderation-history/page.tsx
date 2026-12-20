@@ -4,8 +4,12 @@ import ModerationHistoryView from '@/components/shared/ModerationHistoryView';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Moderation History — Admin — FlexMarket',
-  description: 'View product moderation history on FlexMarket.',
+  // Gemini-B3_2026-12-20 START
+  // title: 'Moderation History — Admin — FlexMarket',
+  // description: 'View product moderation history on FlexMarket.',
+  title: 'Moderation History — Admin — FlexThrift',
+  description: 'View product moderation history on FlexThrift.',
+  // Gemini-B3_2026-12-20 END
 };
 
 export default async function AdminModerationHistoryPage() {

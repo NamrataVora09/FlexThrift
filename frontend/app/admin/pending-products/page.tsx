@@ -4,7 +4,10 @@ import PendingProductsView from '@/components/shared/PendingProductsView';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Pending Products — Admin — FlexMarket',
+  // Gemini-B3_2026-12-20 START
+  // title: 'Pending Products — Admin — FlexMarket',
+  title: 'Pending Products — Admin — FlexThrift',
+  // Gemini-B3_2026-12-20 END
   description: 'Review and approve or reject pending product submissions.',
 };
 

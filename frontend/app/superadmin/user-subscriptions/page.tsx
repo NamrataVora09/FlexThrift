@@ -4,8 +4,12 @@ import UserSubscriptionsClient from './UserSubscriptionsClient';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'User Subscriptions — SuperAdmin — FlexMarket',
-  description: 'Manage user subscription assignments on FlexMarket.',
+  // Gemini-B3_2026-12-20 START
+  // title: 'User Subscriptions — SuperAdmin — FlexMarket',
+  // description: 'Manage user subscription assignments on FlexMarket.',
+  title: 'User Subscriptions — SuperAdmin — FlexThrift',
+  description: 'Manage user subscription assignments on FlexThrift.',
+  // Gemini-B3_2026-12-20 END
 };
 
 export default async function UserSubscriptionsPage() {

@@ -497,7 +497,10 @@ export default function LandingPageClient() {
         <div className="container-fluid px-lg-5 d-flex align-items-center flex-wrap">
 
           {/* Brand */}
-          <Link href="/buyer" className="lp-brand me-4">Flex Market</Link>
+          {/* Gemini-B3_2026-12-20 START */}
+          {/* <Link href="/buyer" className="lp-brand me-4">Flex Market</Link> */}
+          <Link href="/buyer" className="lp-brand me-4">FlexThrift</Link>
+          {/* Gemini-B3_2026-12-20 END */}
 
           {/* Mobile toggle */}
           <button className="lp-toggler d-lg-none ms-auto" onClick={() => setNavOpen(v => !v)} aria-label="Open menu">
@@ -549,7 +552,10 @@ export default function LandingPageClient() {
                             <div className="position-absolute top-0 start-0 w-100 h-100 opacity-25"
                               style={{ background: "url('https://www.transparenttextures.com/patterns/carbon-fibre.png')" }}></div>
                             <h5 className="fw-bold mb-2 position-relative">Elite Services</h5>
-                            <p className="small text-white-50 position-relative mb-4">Experience personalized luxury consultations. Only with Flex Market.</p>
+                            {/* Gemini-B3_2026-12-20 START */}
+                            {/* <p className="small text-white-50 position-relative mb-4">Experience personalized luxury consultations. Only with Flex Market.</p> */}
+                            <p className="small text-white-50 position-relative mb-4">Experience personalized luxury consultations. Only with FlexThrift.</p>
+                            {/* Gemini-B3_2026-12-20 END */}
                             <Link href="/buyer" className="btn btn-warning fw-bold btn-sm rounded-pill position-relative mx-auto" style={{ width: 'fit-content' }} onClick={() => setShowMegaMenu(false)}>
                               Learn More
                             </Link>
@@ -813,7 +819,10 @@ export default function LandingPageClient() {
         <div className="container">
           <div className="row gx-5">
             <div className="col-lg-4 col-md-6 mb-4 mb-lg-0">
-              <h2 className="lp-footer-brand">Flex Market</h2>
+              {/* Gemini-B3_2026-12-20 START */}
+              {/* <h2 className="lp-footer-brand">Flex Market</h2> */}
+              <h2 className="lp-footer-brand">FlexThrift</h2>
+              {/* Gemini-B3_2026-12-20 END */}
               <p className="lp-footer-desc">Premium curated marketplace for the elite. Discover high-end fashion, electronics, and lifestyle essentials reserved for those who value quality.</p>
             </div>
             <div className="col-lg-2 col-md-6 mb-4 mb-lg-0">
@@ -852,7 +861,10 @@ export default function LandingPageClient() {
           </div>
         </div>
         <div className="lp-copyright">
-          &copy; {new Date().getFullYear()} Flex Market. All rights reserved.
+          {/* Gemini-B3_2026-12-20 START */}
+          {/* &copy; {new Date().getFullYear()} Flex Market. All rights reserved. */}
+          &copy; {new Date().getFullYear()} FlexThrift. All rights reserved.
+          {/* Gemini-B3_2026-12-20 END */}
         </div>
       </footer>
     </>

@@ -4,8 +4,12 @@ import AdminOffersClient from './AdminOffersClient';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Offers — Admin — FlexMarket',
-  description: 'Manage offers on your products on FlexMarket.',
+  // Gemini-B3_2026-12-20 START
+  // title: 'Offers — Admin — FlexMarket',
+  // description: 'Manage offers on your products on FlexMarket.',
+  title: 'Offers — Admin — FlexThrift',
+  description: 'Manage offers on your products on FlexThrift.',
+  // Gemini-B3_2026-12-20 END
 };
 
 export default async function AdminOffersPage() {
