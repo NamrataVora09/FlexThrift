@@ -5406,18 +5406,22 @@ private function processImage($source, $subDir): ?string
     private function isPrivateSeoRoute(string $route): bool
     {
         $normalized = strtolower(trim($route));
-        if ($normalized === '' || $normalized === '/buyer') {
-            return $normalized === '/buyer';
+        if ($normalized === '') {
+            return false;
+        }
+        // Only /buyer/browse and /buyer/product/* are public under /buyer/*;
+        // all other buyer routes (/buyer/cart, /buyer/checkout, /buyer/chat, /buyer/dashboard, etc.) are private.
+        if ($normalized === '/buyer' || str_starts_with($normalized, '/buyer/')) {
+            $isPublicBuyer = $normalized === '/buyer/browse'
+                || str_starts_with($normalized, '/buyer/browse/')
+                || $normalized === '/buyer/product'
+                || str_starts_with($normalized, '/buyer/product/');
+            return !$isPublicBuyer;
         }
         $prefixes = [
             '/admin', '/superadmin', '/seller', '/delivery',
-            '/cart', '/wishlist', '/verify-otp', '/forgot-password',
-            '/buyer/dashboard', '/buyer/my-offers', '/buyer/my-orders',
-            '/buyer/order', '/buyer/contacts', '/buyer/notifications',
-            '/buyer/products', '/buyer/profile', '/buyer/referral',
-            '/buyer/subscriptions', '/buyer/transactions',
-            '/buyer/checkout-plan', '/buyer/payment-callback',
-            '/buyer/order-payment-callback', '/buyer/help',
+            '/cart', '/checkout', '/chat', '/messages',
+            '/wishlist', '/verify-otp', '/forgot-password',
         ];
         foreach ($prefixes as $prefix) {
             if ($normalized === $prefix || str_starts_with($normalized, $prefix . '/')) {

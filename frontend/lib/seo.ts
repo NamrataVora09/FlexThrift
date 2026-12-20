@@ -54,31 +54,28 @@ export const PRIVATE_ROUTE_PREFIXES = [
   '/seller',
   '/delivery',
   '/cart',
+  '/checkout',
+  '/chat',
+  '/messages',
   '/wishlist',
   '/verify-otp',
   '/forgot-password',
-  '/buyer/dashboard',
-  '/buyer/my-offers',
-  '/buyer/my-orders',
-  '/buyer/order',
-  '/buyer/contacts',
-  '/buyer/notifications',
-  '/buyer/products',
-  '/buyer/profile',
-  '/buyer/referral',
-  '/buyer/subscriptions',
-  '/buyer/transactions',
-  '/buyer/checkout-plan',
-  '/buyer/payment-callback',
-  '/buyer/order-payment-callback',
-  '/buyer/help',
 ] as const;
 
 export function isPrivateSeoRoute(route?: string | null): boolean {
   if (!route) return false;
   const normalized = route.trim().toLowerCase();
   if (!normalized) return false;
-  if (normalized === '/buyer') return true;
+  // Only /buyer/browse and /buyer/product/* are public under /buyer/*;
+  // /buyer/cart, /buyer/checkout, /buyer/chat, /buyer/dashboard, etc. are private.
+  if (normalized === '/buyer' || normalized.startsWith('/buyer/')) {
+    const isPublicBuyer =
+      normalized === '/buyer/browse' ||
+      normalized.startsWith('/buyer/browse/') ||
+      normalized === '/buyer/product' ||
+      normalized.startsWith('/buyer/product/');
+    return !isPublicBuyer;
+  }
   return PRIVATE_ROUTE_PREFIXES.some(
     (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`)
   );
