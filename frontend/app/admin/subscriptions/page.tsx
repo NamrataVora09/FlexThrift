@@ -5,8 +5,12 @@ import SubscriptionsView from '@/components/shared/SubscriptionsView';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Subscriptions — Admin — FlexMarket',
-  description: 'View subscription plans on FlexMarket.',
+  // Gemini-B3_2026-12-20 START
+  // title: 'Subscriptions — Admin — FlexMarket',
+  // description: 'View subscription plans on FlexMarket.',
+  title: 'Subscriptions — Admin — FlexThrift',
+  description: 'View subscription plans on FlexThrift.',
+  // Gemini-B3_2026-12-20 END
 };
 
 export default async function AdminSubscriptionsPage() {

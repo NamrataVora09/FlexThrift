@@ -1,11 +1,17 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import ProductDetailClient from './ProductDetailClient';
+// Gemini-B5_2026-12-20
+import { getApiBaseUrl, getSiteUrl, resolveProductImageUrl, toProductSlug } from '@/lib/seo';
 
 // --- ISR: Revalidate every 0 seconds (Disable cache for testing) ---
 export const revalidate = 0;
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api/v1').replace(/\/$/, '');
+// Gemini-B5_2026-12-20 START
+// OLD CODE — retained for reference
+// const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api/v1').replace(/\/$/, '');
+const API_BASE = getApiBaseUrl();
+// Gemini-B5_2026-12-20 END
 
 interface ProductData {
   product: {
@@ -109,22 +115,45 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const data = await getProduct(params.id);
   if (!data) {
-    return { title: 'Product Not Found — FlexMarket' };
+    // Gemini-B3_2026-12-20 START
+    // OLD CODE — retained for reference
+    // return { title: 'Product Not Found — FlexMarket' };
+    return { title: 'Product Not Found — FlexThrift' };
+    // Gemini-B3_2026-12-20 END
   }
   const p = data.product;
   const price =
     p.listing_type === 'sell'
       ? p.selling_price || p.price || p.original_price
       : p.rental_cost;
+  // Gemini-B5_2026-12-20 START
+  // OLD CODE — retained for reference
+  // return {
+  //   title: `${p.title} — FlexMarket`,
+  //   description: `${p.listing_type === 'sell' ? 'Buy' : 'Rent'} ${p.title} for ₹${price}. ${p.description?.slice(0, 150) || ''}`,
+  //   openGraph: {
+  //     title: p.title,
+  //     description: p.description?.slice(0, 200) || '',
+  //     type: 'website',
+  //   },
+  // };
+  const canonicalUrl = `${getSiteUrl()}/buyer/product/${toProductSlug(p.title, p.id)}`;
+  const primaryImageUrl = resolveProductImageUrl(data.images?.[0]?.image_path);
   return {
-    title: `${p.title} — FlexMarket`,
+    title: `${p.title} — FlexThrift`,
     description: `${p.listing_type === 'sell' ? 'Buy' : 'Rent'} ${p.title} for ₹${price}. ${p.description?.slice(0, 150) || ''}`,
+    alternates: {
+      canonical: canonicalUrl,
+    },
     openGraph: {
       title: p.title,
       description: p.description?.slice(0, 200) || '',
+      url: canonicalUrl,
       type: 'website',
+      ...(primaryImageUrl ? { images: [{ url: primaryImageUrl, alt: p.title }] } : {}),
     },
   };
+  // Gemini-B5_2026-12-20 END
 }
 
 // Generate static params for known products (optional — for full SSG + ISR)
@@ -165,5 +194,56 @@ export default async function ProductPage({
     notFound();
   }
 
-  return <ProductDetailClient product={data.product} images={data.images} similarProducts={similarProducts} minRentalDays={data.min_rental_days} />;
+  // Gemini-B5_2026-12-20 START
+  // OLD CODE — retained for reference
+  // return <ProductDetailClient product={data.product} images={data.images} similarProducts={similarProducts} minRentalDays={data.min_rental_days} />;
+  const p = data.product;
+  const canonicalUrl = `${getSiteUrl()}/buyer/product/${toProductSlug(p.title, p.id)}`;
+  const rawPrice =
+    p.listing_type === 'sell'
+      ? p.selling_price || p.price || p.original_price
+      : p.rental_cost;
+  const numericPrice = Number(rawPrice);
+  const imageUrls = (data.images || [])
+    .map((img) => resolveProductImageUrl(img.image_path))
+    .filter((url): url is string => Boolean(url));
+  const brandName = p.orignal_brand || p.seller_brand || p.brand_name || p.brand;
+  const usedCount = Number(p.used_times || p.times_used || 0);
+
+  const productJsonLd: Record<string, any> = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: p.title,
+    description: p.description?.slice(0, 500) || p.title,
+    sku: p.product_number || String(p.id),
+    ...(imageUrls.length > 0 ? { image: imageUrls } : {}),
+    ...(brandName ? { brand: { '@type': 'Brand', name: brandName } } : {}),
+    offers: {
+      '@type': 'Offer',
+      url: canonicalUrl,
+      priceCurrency: 'INR',
+      price: Number.isFinite(numericPrice) && numericPrice > 0 ? String(numericPrice) : '0',
+      availability:
+        p.status === 'approved'
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+      itemCondition:
+        usedCount > 0
+          ? 'https://schema.org/UsedCondition'
+          : 'https://schema.org/NewCondition',
+    },
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(productJsonLd).replace(/</g, '\\u003c'),
+        }}
+      />
+      <ProductDetailClient product={data.product} images={data.images} similarProducts={similarProducts} minRentalDays={data.min_rental_days} />
+    </>
+  );
+  // Gemini-B5_2026-12-20 END
 }

@@ -55,7 +55,10 @@ export default function AdminAllOffersClient() {
           <h1 style={{ fontSize: '1.5rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 10 }}>
             <i className="bi bi-globe" style={{ color: '#ffc63a' }}></i> All Offers On Platform
           </h1>
-          <p className="text-muted small">Overview of every offer transaction happening on FlexMarket.</p>
+          {/* Gemini-B3_2026-12-20 START */}
+          {/* <p className="text-muted small">Overview of every offer transaction happening on FlexMarket.</p> */}
+          <p className="text-muted small">Overview of every offer transaction happening on FlexThrift.</p>
+          {/* Gemini-B3_2026-12-20 END */}
         </div>
 
         {/* Filters */}

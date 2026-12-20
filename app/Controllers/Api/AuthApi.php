@@ -356,21 +356,39 @@ class AuthApi extends BaseApiController
 
         $email = \Config\Services::email();
         $email->initialize($emailConfig);
-        $email->setFrom($cfg['smtp_from_email'] ?? 'info@flexmarket.com', $cfg['smtp_from_name'] ?? 'Flex Market');
+        // Gemini-B3_2026-12-20 START
+        // OLD CODE — retained for reference
+        // $email->setFrom($cfg['smtp_from_email'] ?? 'info@flexmarket.com', $cfg['smtp_from_name'] ?? 'Flex Market');
+        // $email->setTo($to);
+        // $email->setSubject('Reset Your Flex Market Password');
+        // $email->setMessage("
+        //     <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 8px;'>
+        //         <h2 style='color: #000; font-weight: 600;'>Hello {$name},</h2>
+        //         <p style='font-size: 16px; color: #333;'>You have requested to reset your password on Flex Market. Please use the verification code below to complete the process:</p>
+        //         <div style='background: #fffbeb; border: 1px solid #fef3c7; padding: 15px 25px; border-radius: 12px; display: inline-block; margin: 20px 0;'>
+        //             <strong style='font-size: 28px; color: #ffc63a; letter-spacing: 2px;'>{$otp}</strong>
+        //         </div>
+        //         <p style='font-size: 14px; color: #666;'>This OTP is valid for 10 minutes. If you did not request this password reset, please ignore this email or contact support.</p>
+        //         <hr style='border: 0; border-top: 1px solid #eee; margin: 30px 0;'>
+        //         <p style='font-size: 12px; color: #999; text-align: center;'>— Flex Market Team</p>
+        //     </div>
+        // ");
+        $email->setFrom($cfg['smtp_from_email'] ?? 'info@flexthrift.in', $cfg['smtp_from_name'] ?? 'FlexThrift');
         $email->setTo($to);
-        $email->setSubject('Reset Your Flex Market Password');
+        $email->setSubject('Reset Your FlexThrift Password');
         $email->setMessage("
             <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 8px;'>
                 <h2 style='color: #000; font-weight: 600;'>Hello {$name},</h2>
-                <p style='font-size: 16px; color: #333;'>You have requested to reset your password on Flex Market. Please use the verification code below to complete the process:</p>
+                <p style='font-size: 16px; color: #333;'>You have requested to reset your password on FlexThrift. Please use the verification code below to complete the process:</p>
                 <div style='background: #fffbeb; border: 1px solid #fef3c7; padding: 15px 25px; border-radius: 12px; display: inline-block; margin: 20px 0;'>
                     <strong style='font-size: 28px; color: #ffc63a; letter-spacing: 2px;'>{$otp}</strong>
                 </div>
                 <p style='font-size: 14px; color: #666;'>This OTP is valid for 10 minutes. If you did not request this password reset, please ignore this email or contact support.</p>
                 <hr style='border: 0; border-top: 1px solid #eee; margin: 30px 0;'>
-                <p style='font-size: 12px; color: #999; text-align: center;'>— Flex Market Team</p>
+                <p style='font-size: 12px; color: #999; text-align: center;'>— FlexThrift Team</p>
             </div>
         ");
+        // Gemini-B3_2026-12-20 END
 
         if (!$email->send(false)) {
             log_message('error', 'Password reset email failed to send to: ' . $to);

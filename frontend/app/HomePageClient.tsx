@@ -159,7 +159,10 @@ export default function HomePageClient({ isrData }: { isrData?: ISRData }) {
     { icon: 'bi-headset', title: '24/7 Support', desc: 'Our dedicated team is always ready to help you out.' },
   ]);
   const [testimonials, setTestimonials] = useState<{ name: string; role: string; avatar: string; text: string; stars: number }[]>([
-    { name: 'Priya Sharma', role: 'Buyer', avatar: 'PS', text: 'Flex Market made it so easy to find exactly what I was looking for. The quality of sellers here is unmatched. I rented a designer dress for my event and it was flawless!', stars: 5 },
+    // Gemini-B3_2026-12-20 START
+    // { name: 'Priya Sharma', role: 'Buyer', avatar: 'PS', text: 'Flex Market made it so easy to find exactly what I was looking for. The quality of sellers here is unmatched. I rented a designer dress for my event and it was flawless!', stars: 5 },
+    { name: 'Priya Sharma', role: 'Buyer', avatar: 'PS', text: 'FlexThrift made it so easy to find exactly what I was looking for. The quality of sellers here is unmatched. I rented a designer dress for my event and it was flawless!', stars: 5 },
+    // Gemini-B3_2026-12-20 END
     { name: 'Arjun Mehta', role: 'Seller', avatar: 'AM', text: 'As a seller, the platform gives me incredible visibility. My products get seen by the right audience and the offer system is brilliant. Revenue has been consistently growing.', stars: 5 },
     { name: 'Sneha Patel', role: 'Buyer & Seller', avatar: 'SP', text: 'I love the dual functionality. I can sell items I no longer need and find amazing deals from other sellers. The whole experience feels premium and trustworthy.', stars: 4 },
   ]);
@@ -802,7 +805,10 @@ export default function HomePageClient({ isrData }: { isrData?: ISRData }) {
               onClick={() => setMobileNavOpen(false)}
               style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 800, fontSize: '1.4rem', color: '#000', textDecoration: 'none' }}
             >
-              Flex Market<span style={{ color: 'var(--primary-yellow)' }}>.</span>
+              {/* Gemini-B3_2026-12-20 START */}
+              {/* Flex Market<span style={{ color: 'var(--primary-yellow)' }}>.</span> */}
+              FlexThrift<span style={{ color: 'var(--primary-yellow)' }}>.</span>
+              {/* Gemini-B3_2026-12-20 END */}
             </Link>
             <button className="mobile-nav-drawer-close" onClick={() => setMobileNavOpen(false)}>
               <i className="bi bi-x-lg" style={{ fontSize: '0.9rem' }}></i>
@@ -1170,7 +1176,10 @@ export default function HomePageClient({ isrData }: { isrData?: ISRData }) {
           <div className="container">
             <div className="text-center mb-5">
               <span style={{ display: 'inline-block', padding: '8px 20px', background: 'rgba(255,198,58,0.15)', color: '#ffc63a', borderRadius: 50, fontSize: '0.8rem', fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 20 }}>SIMPLE PROCESS</span>
-              <h2 className="fw-900" style={{ fontSize: '3rem', fontFamily: "'Outfit', sans-serif" }}>How Flex Market Works</h2>
+              {/* Gemini-B3_2026-12-20 START */}
+              {/* <h2 className="fw-900" style={{ fontSize: '3rem', fontFamily: "'Outfit', sans-serif" }}>How Flex Market Works</h2> */}
+              <h2 className="fw-900" style={{ fontSize: '3rem', fontFamily: "'Outfit', sans-serif" }}>How FlexThrift Works</h2>
+              {/* Gemini-B3_2026-12-20 END */}
               <p style={{ color: 'rgba(255,255,255,0.5)', maxWidth: 500, margin: '0 auto', fontFamily: "'Inter', sans-serif" }}>Buy, sell, or rent in just a few steps. It&apos;s that simple.</p>
             </div>
             <div className="row g-4">
@@ -1301,7 +1310,10 @@ export default function HomePageClient({ isrData }: { isrData?: ISRData }) {
           <div className="container">
             <div className="row gx-5">
               <div className="col-lg-4 col-md-6 mb-4 mb-lg-0">
-                <h2 className="footer-brand">Flex Market</h2>
+                {/* Gemini-B3_2026-12-20 START */}
+                {/* <h2 className="footer-brand">Flex Market</h2> */}
+                <h2 className="footer-brand">FlexThrift</h2>
+                {/* Gemini-B3_2026-12-20 END */}
                 <p className="footer-description">{footerDescription}</p>
               </div>
               <div className="col-lg-2 col-md-6 mb-4 mb-lg-0">
@@ -1340,7 +1352,10 @@ export default function HomePageClient({ isrData }: { isrData?: ISRData }) {
           </div>
           <div className="copyright-bar">
             <div className="container text-center">
-              &copy; {new Date().getFullYear()} Flex Market. All rights reserved.
+              {/* Gemini-B3_2026-12-20 START */}
+              {/* &copy; {new Date().getFullYear()} Flex Market. All rights reserved. */}
+              &copy; {new Date().getFullYear()} FlexThrift. All rights reserved.
+              {/* Gemini-B3_2026-12-20 END */}
             </div>
           </div>
         </footer>

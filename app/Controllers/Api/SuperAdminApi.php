@@ -4335,6 +4335,22 @@ private function processImage($source, $subDir): ?string
         $required = (int)($this->request->getPost('required') ?? 0);
         $allowedValues = $this->request->getPost('allowed_values');
         $placeholder = $this->request->getPost('placeholder');
+        // Gemini-B6_2026-12-20 START
+        $minRaw = $this->request->getPost('min_value');
+        $maxRaw = $this->request->getPost('max_value');
+        $minValue = ($minRaw !== null && trim((string) $minRaw) !== '') ? trim((string) $minRaw) : null;
+        $maxValue = ($maxRaw !== null && trim((string) $maxRaw) !== '') ? trim((string) $maxRaw) : null;
+
+        if ($minValue !== null && !is_numeric($minValue)) {
+            return $this->respond(['success' => false, 'message' => 'Minimum value must be a valid number.'], 400);
+        }
+        if ($maxValue !== null && !is_numeric($maxValue)) {
+            return $this->respond(['success' => false, 'message' => 'Maximum value must be a valid number.'], 400);
+        }
+        if ($minValue !== null && $maxValue !== null && (float) $maxValue < (float) $minValue) {
+            return $this->respond(['success' => false, 'message' => 'Maximum value must be greater than or equal to minimum value.'], 400);
+        }
+        // Gemini-B6_2026-12-20 END
 
         if (!$name) {
             return $this->respond(['success' => false, 'message' => 'Attribute name is required.'], 400);
@@ -4360,6 +4376,10 @@ private function processImage($source, $subDir): ?string
             'type' => $type,
             'required' => $required,
             'placeholder' => $placeholder,
+            // Gemini-B6_2026-12-20 START
+            'min_value' => ($type === 'number' && $minValue !== null) ? (float) $minValue : null,
+            'max_value' => ($type === 'number' && $maxValue !== null) ? (float) $maxValue : null,
+            // Gemini-B6_2026-12-20 END
             'created_at' => date('Y-m-d H:i:s'),
         ];
 
@@ -4429,6 +4449,28 @@ private function processImage($source, $subDir): ?string
 
         $placeholder = $this->request->getPost('placeholder');
         if ($placeholder !== null) $data['placeholder'] = $placeholder;
+
+        // Gemini-B6_2026-12-20 START
+        $minRaw = $this->request->getPost('min_value');
+        $maxRaw = $this->request->getPost('max_value');
+        if ($minRaw !== null) {
+            $trimmedMin = trim((string) $minRaw);
+            if ($trimmedMin !== '' && !is_numeric($trimmedMin)) {
+                return $this->respond(['success' => false, 'message' => 'Minimum value must be a valid number.'], 400);
+            }
+            $data['min_value'] = $trimmedMin === '' ? null : (float) $trimmedMin;
+        }
+        if ($maxRaw !== null) {
+            $trimmedMax = trim((string) $maxRaw);
+            if ($trimmedMax !== '' && !is_numeric($trimmedMax)) {
+                return $this->respond(['success' => false, 'message' => 'Maximum value must be a valid number.'], 400);
+            }
+            $data['max_value'] = $trimmedMax === '' ? null : (float) $trimmedMax;
+        }
+        if (isset($data['min_value'], $data['max_value']) && $data['min_value'] !== null && $data['max_value'] !== null && $data['max_value'] < $data['min_value']) {
+            return $this->respond(['success' => false, 'message' => 'Maximum value must be greater than or equal to minimum value.'], 400);
+        }
+        // Gemini-B6_2026-12-20 END
         
         $allowedValues = $this->request->getPost('allowed_values');
         if ($allowedValues !== null) {
@@ -5360,6 +5402,56 @@ private function processImage($source, $subDir): ?string
         ]);
     }
 
+    // Gemini-B3_2026-12-20 START
+    private function isPrivateSeoRoute(string $route): bool
+    {
+        $normalized = strtolower(trim($route));
+        if ($normalized === '' || $normalized === '/buyer') {
+            return $normalized === '/buyer';
+        }
+        $prefixes = [
+            '/admin', '/superadmin', '/seller', '/delivery',
+            '/cart', '/wishlist', '/verify-otp', '/forgot-password',
+            '/buyer/dashboard', '/buyer/my-offers', '/buyer/my-orders',
+            '/buyer/order', '/buyer/contacts', '/buyer/notifications',
+            '/buyer/products', '/buyer/profile', '/buyer/referral',
+            '/buyer/subscriptions', '/buyer/transactions',
+            '/buyer/checkout-plan', '/buyer/payment-callback',
+            '/buyer/order-payment-callback', '/buyer/help',
+        ];
+        foreach ($prefixes as $prefix) {
+            if ($normalized === $prefix || str_starts_with($normalized, $prefix . '/')) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function buildDefaultCmsSeoTitle(string $cmsTitle): string
+    {
+        $candidate = trim($cmsTitle) . ' | Luxury Fashion Rental & Thrift — FlexThrift';
+        if (mb_strlen($candidate) >= 30 && mb_strlen($candidate) <= 65) {
+            return $candidate;
+        }
+        return mb_substr(trim($cmsTitle) . ' — FlexThrift Luxury Fashion Platform', 0, 62);
+    }
+
+    private function buildDefaultCmsSeoDescription(string $cmsTitle, string $plainContent): string
+    {
+        $len = mb_strlen($plainContent);
+        if ($len >= 80 && $len <= 165) {
+            return $plainContent;
+        }
+        if ($len > 165) {
+            return mb_substr($plainContent, 0, 160) . '...';
+        }
+        return mb_substr(
+            "Read {$cmsTitle} on FlexThrift — India's trusted luxury & pre-loved fashion marketplace for designer rentals, buying, and selling.",
+            0,
+            160
+        );
+    }
+
     /**
      * GET /api/v1/superadmin/seo-settings
      */
@@ -5392,20 +5484,26 @@ private function processImage($source, $subDir): ?string
                 $exists = $seoModel->where('page_key', $pageKey)->first();
                 
                 // Clean up html tags from content preview
-                $plainContent = strip_tags($cms['content']);
-                $plainContent = preg_replace('/\s+/', ' ', $plainContent);
-                $descPreview = trim(substr($plainContent, 0, 150));
+                $plainContent = trim((string) preg_replace('/\s+/', ' ', strip_tags((string) $cms['content'])));
                 
                 if (!$exists) {
+                    // OLD CODE — retained for reference
+                    // 'title' => $cms['title'] . ' — FlexMarket',
+                    // 'meta_description' => $descPreview ?: ($cms['title'] . ' page on FlexMarket.'),
+                    // 'meta_keywords' => 'flexmarket, ' . strtolower($cms['title']),
+                    // 'og_title' => $cms['title'],
+                    // 'og_description' => $descPreview ?: ($cms['title'] . ' page on FlexMarket.')
+                    $defaultTitle = $this->buildDefaultCmsSeoTitle((string) $cms['title']);
+                    $defaultDesc = $this->buildDefaultCmsSeoDescription((string) $cms['title'], $plainContent);
                     $seoModel->insert([
                         'page_key' => $pageKey,
                         'page_name' => 'CMS: ' . $cms['title'],
-                        'route' => '/' . $cms['slug'],
-                        'title' => $cms['title'] . ' — FlexMarket',
-                        'meta_description' => $descPreview ?: ($cms['title'] . ' page on FlexMarket.'),
-                        'meta_keywords' => 'flexmarket, ' . strtolower($cms['title']),
-                        'og_title' => $cms['title'],
-                        'og_description' => $descPreview ?: ($cms['title'] . ' page on FlexMarket.')
+                        'route' => '/' . ltrim((string) $cms['slug'], '/'),
+                        'title' => $defaultTitle,
+                        'meta_description' => $defaultDesc,
+                        'meta_keywords' => strtolower((string) $cms['title']) . ', flexthrift, designer rental, preloved fashion',
+                        'og_title' => $defaultTitle,
+                        'og_description' => $defaultDesc,
                     ]);
                 } else {
                     // Keep the display title in sync with the CMS page
@@ -5426,11 +5524,16 @@ private function processImage($source, $subDir): ?string
             }
         }
 
-        // 4. Return all updated settings
+        // 4. Return all updated settings tagged with public/private classification
         $settings = $seoModel->orderBy('page_name', 'ASC')->findAll();
+        foreach ($settings as &$row) {
+            $row['is_public'] = !$this->isPrivateSeoRoute((string) ($row['route'] ?? ''));
+        }
+        unset($row);
 
         return $this->respond(['success' => true, 'data' => $settings]);
     }
+    // Gemini-B3_2026-12-20 END
 
     /**
      * POST /api/v1/superadmin/seo-settings/{id}

@@ -53,7 +53,10 @@ export default function DashboardSidebar({ isOpen, viewAs }: Props) {
         <div className="px-3 mb-3">
           <div className="d-flex align-items-center mb-3 px-2">
             <span style={{ color: '#212529', fontWeight: 700, fontSize: 18 }}>
-              {effectiveRole === 'super_admin' ? 'FLEX MARKET' : 'Admin Panel'}
+              {/* Gemini-B3_2026-12-20 START */}
+              {/* {effectiveRole === 'super_admin' ? 'FLEX MARKET' : 'Admin Panel'} */}
+              {effectiveRole === 'super_admin' ? 'FLEXTHRIFT' : 'Admin Panel'}
+              {/* Gemini-B3_2026-12-20 END */}
             </span>
           </div>
         </div>

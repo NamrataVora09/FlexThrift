@@ -62,6 +62,8 @@ function register_api_routes($routes)
     $routes->get('cms-page/(:any)', 'Api\SharedApi::cmsPage/$1');
     $routes->get('cms-pages', 'Api\SharedApi::cmsPages');
     $routes->get('seo-settings/(:any)', 'Api\SharedApi::getSeoSettingByPage/$1');
+    // Gemini-B3_2026-12-20
+    $routes->get('sitemap-data', 'Api\SharedApi::sitemapData');
 
     // Auth (protected)
     $routes->group('auth', ['filter' => 'jwt'], function ($routes) {

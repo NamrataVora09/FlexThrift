@@ -25,9 +25,15 @@ interface SystemContextType {
   getMsg: (key: string, fallback: string) => string;
 }
 
+// Gemini-B3_2026-12-20 START
+// OLD CODE — retained for reference
+// const defaultSettings: SystemSettings = {
+//   site_name: 'Flex Market',
+// };
 const defaultSettings: SystemSettings = {
-  site_name: 'Flex Market',
+  site_name: 'FlexThrift',
 };
+// Gemini-B3_2026-12-20 END
 
 const SystemContext = createContext<SystemContextType | undefined>(undefined);
 
@@ -40,7 +46,12 @@ export function SystemProvider({ children }: { children: ReactNode }) {
     try {
       const res = await api.get<any>('/landing-content');
       if (res.success && res.data) {
-        const siteName = res.data.site_name || 'Flex Market';
+        // Gemini-B3_2026-12-20 START
+        // OLD CODE — retained for reference
+        // const siteName = res.data.site_name || 'Flex Market';
+        const rawSiteName = res.data.site_name || 'FlexThrift';
+        const siteName = /^flex\s*market$/i.test(String(rawSiteName).trim()) ? 'FlexThrift' : rawSiteName;
+        // Gemini-B3_2026-12-20 END
         setSettings({
           ...res.data,
           site_name: siteName

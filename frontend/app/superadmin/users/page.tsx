@@ -4,8 +4,12 @@ import UsersView from '@/components/shared/UsersView';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Users — SuperAdmin — FlexMarket',
-  description: 'Manage all platform users on FlexMarket.',
+  // Gemini-B3_2026-12-20 START
+  // title: 'Users — SuperAdmin — FlexMarket',
+  // description: 'Manage all platform users on FlexMarket.',
+  title: 'Users — SuperAdmin — FlexThrift',
+  description: 'Manage all platform users on FlexThrift.',
+  // Gemini-B3_2026-12-20 END
 };
 
 export default async function SuperAdminUsersPage() {

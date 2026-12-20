@@ -343,6 +343,10 @@ class SellerApi extends BaseApiController
                     'required' => (int) $attr['required'],
                     'allowed_values' => $attr['allowed_values'] ? json_decode($attr['allowed_values'], true) : [],
                     'placeholder' => $attr['placeholder'],
+                    // Gemini-B6_2026-12-20 START
+                    'min_value' => isset($attr['min_value']) && $attr['min_value'] !== null && $attr['min_value'] !== '' ? (float) $attr['min_value'] : null,
+                    'max_value' => isset($attr['max_value']) && $attr['max_value'] !== null && $attr['max_value'] !== '' ? (float) $attr['max_value'] : null,
+                    // Gemini-B6_2026-12-20 END
                 ];
             }
         }
@@ -609,29 +613,38 @@ class SellerApi extends BaseApiController
         if (!$v['success'])
             return $this->respond($v, 422);
 
-        // Validate required attributes based on category/sub-category
+        // Gemini-B6_2026-12-20 START
+        // OLD CODE — retained for reference
+        // // Validate required attributes based on category/sub-category
+        // $specifications = $data['specifications'] ?? null;
+        // $specArray = is_string($specifications) ? json_decode($specifications, true) : $specifications;
+        //
+        // // Fetch required attributes for this product's category/sub-category
+        // $requiredAttributes = $this->getRequiredAttributes($db, $categoryName, $subCategoryName, $listingTypeCatName);
+        //
+        // if (!empty($requiredAttributes)) {
+        //     if (!is_array($specArray) || empty($specArray)) {
+        //         return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $requiredAttributes)]], 422);
+        //     }
+        //
+        //     $missingAttributes = [];
+        //     foreach ($requiredAttributes as $attrName) {
+        //         if (!isset($specArray[$attrName]) || trim($specArray[$attrName]) === '') {
+        //             $missingAttributes[] = $attrName;
+        //         }
+        //     }
+        //
+        //     if (!empty($missingAttributes)) {
+        //         return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $missingAttributes)]], 422);
+        //     }
+        // }
         $specifications = $data['specifications'] ?? null;
         $specArray = is_string($specifications) ? json_decode($specifications, true) : $specifications;
-
-        // Fetch required attributes for this product's category/sub-category
-        $requiredAttributes = $this->getRequiredAttributes($db, $categoryName, $subCategoryName, $listingTypeCatName);
-
-        if (!empty($requiredAttributes)) {
-            if (!is_array($specArray) || empty($specArray)) {
-                return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $requiredAttributes)]], 422);
-            }
-
-            $missingAttributes = [];
-            foreach ($requiredAttributes as $attrName) {
-                if (!isset($specArray[$attrName]) || trim($specArray[$attrName]) === '') {
-                    $missingAttributes[] = $attrName;
-                }
-            }
-
-            if (!empty($missingAttributes)) {
-                return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $missingAttributes)]], 422);
-            }
+        $specError = $this->validateProductSpecifications($db, $specArray, $categoryName, $subCategoryName, $listingTypeCatName);
+        if ($specError !== null) {
+            return $this->respond($specError, 422);
         }
+        // Gemini-B6_2026-12-20 END
 
         // Validate brand listing type compatibility
         if (!empty($data['orignal_brand_id'])) {
@@ -1629,34 +1642,46 @@ class SellerApi extends BaseApiController
         if (!$v['success'])
             return $this->respond($v, 422);
 
-        // Validate required attributes based on category/sub-category
+        // Gemini-B6_2026-12-20 START
+        // OLD CODE — retained for reference
+        // // Validate required attributes based on category/sub-category
+        // $specifications = $data['specifications'] ?? null;
+        // $specArray = is_string($specifications) ? json_decode($specifications, true) : $specifications;
+        //
+        // // Get category, sub-category, and listing type names from the data or existing product
+        // $categoryName = $processedData['category'] ?? $product['category'] ?? '';
+        // $subCategoryName = $processedData['sub_category'] ?? $product['sub_category'] ?? '';
+        // $listingTypeCatName = $processedData['listing_type_category'] ?? $product['listing_type_category'] ?? '';
+        //
+        // // Fetch required attributes for this product's category/sub-category
+        // $requiredAttributes = $this->getRequiredAttributes($db, $categoryName, $subCategoryName, $listingTypeCatName);
+        //
+        // if (!empty($requiredAttributes)) {
+        //     if (!is_array($specArray) || empty($specArray)) {
+        //         return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $requiredAttributes)]], 422);
+        //     }
+        //
+        //     $missingAttributes = [];
+        //     foreach ($requiredAttributes as $attrName) {
+        //         if (!isset($specArray[$attrName]) || trim($specArray[$attrName]) === '') {
+        //             $missingAttributes[] = $attrName;
+        //         }
+        //     }
+        //
+        //     if (!empty($missingAttributes)) {
+        //         return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $missingAttributes)]], 422);
+        //     }
+        // }
         $specifications = $data['specifications'] ?? null;
         $specArray = is_string($specifications) ? json_decode($specifications, true) : $specifications;
-
-        // Get category, sub-category, and listing type names from the data or existing product
         $categoryName = $processedData['category'] ?? $product['category'] ?? '';
         $subCategoryName = $processedData['sub_category'] ?? $product['sub_category'] ?? '';
         $listingTypeCatName = $processedData['listing_type_category'] ?? $product['listing_type_category'] ?? '';
-
-        // Fetch required attributes for this product's category/sub-category
-        $requiredAttributes = $this->getRequiredAttributes($db, $categoryName, $subCategoryName, $listingTypeCatName);
-
-        if (!empty($requiredAttributes)) {
-            if (!is_array($specArray) || empty($specArray)) {
-                return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $requiredAttributes)]], 422);
-            }
-
-            $missingAttributes = [];
-            foreach ($requiredAttributes as $attrName) {
-                if (!isset($specArray[$attrName]) || trim($specArray[$attrName]) === '') {
-                    $missingAttributes[] = $attrName;
-                }
-            }
-
-            if (!empty($missingAttributes)) {
-                return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $missingAttributes)]], 422);
-            }
+        $specError = $this->validateProductSpecifications($db, $specArray, $categoryName, $subCategoryName, $listingTypeCatName);
+        if ($specError !== null) {
+            return $this->respond($specError, 422);
         }
+        // Gemini-B6_2026-12-20 END
 
         // Validate brand listing type compatibility
         $orignalBrandId = $processedData['orignal_brand_id'] ?? $product['orignal_brand_id'] ?? null;
@@ -2119,34 +2144,46 @@ class SellerApi extends BaseApiController
         if (!$v['success'])
             return $this->respond($v, 422);
 
-        // Validate required attributes based on category/sub-category
+        // Gemini-B6_2026-12-20 START
+        // OLD CODE — retained for reference
+        // // Validate required attributes based on category/sub-category
+        // $specifications = $data['specifications'] ?? null;
+        // $specArray = is_string($specifications) ? json_decode($specifications, true) : $specifications;
+        //
+        // // Get category, sub-category, and listing type names from the data or existing product
+        // $categoryName = $updateData['category'] ?? $product['category'] ?? '';
+        // $subCategoryName = $updateData['sub_category'] ?? $product['sub_category'] ?? '';
+        // $listingTypeCatName = $updateData['listing_type_category'] ?? $product['listing_type_category'] ?? '';
+        //
+        // // Fetch required attributes for this product's category/sub-category
+        // $requiredAttributes = $this->getRequiredAttributes($db, $categoryName, $subCategoryName, $listingTypeCatName);
+        //
+        // if (!empty($requiredAttributes)) {
+        //     if (!is_array($specArray) || empty($specArray)) {
+        //         return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $requiredAttributes)]], 422);
+        //     }
+        //
+        //     $missingAttributes = [];
+        //     foreach ($requiredAttributes as $attrName) {
+        //         if (!isset($specArray[$attrName]) || trim($specArray[$attrName]) === '') {
+        //             $missingAttributes[] = $attrName;
+        //         }
+        //     }
+        //
+        //     if (!empty($missingAttributes)) {
+        //         return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $missingAttributes)]], 422);
+        //     }
+        // }
         $specifications = $data['specifications'] ?? null;
         $specArray = is_string($specifications) ? json_decode($specifications, true) : $specifications;
-
-        // Get category, sub-category, and listing type names from the data or existing product
         $categoryName = $updateData['category'] ?? $product['category'] ?? '';
         $subCategoryName = $updateData['sub_category'] ?? $product['sub_category'] ?? '';
         $listingTypeCatName = $updateData['listing_type_category'] ?? $product['listing_type_category'] ?? '';
-
-        // Fetch required attributes for this product's category/sub-category
-        $requiredAttributes = $this->getRequiredAttributes($db, $categoryName, $subCategoryName, $listingTypeCatName);
-
-        if (!empty($requiredAttributes)) {
-            if (!is_array($specArray) || empty($specArray)) {
-                return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $requiredAttributes)]], 422);
-            }
-
-            $missingAttributes = [];
-            foreach ($requiredAttributes as $attrName) {
-                if (!isset($specArray[$attrName]) || trim($specArray[$attrName]) === '') {
-                    $missingAttributes[] = $attrName;
-                }
-            }
-
-            if (!empty($missingAttributes)) {
-                return $this->respond(['success' => false, 'message' => 'Validation failed', 'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $missingAttributes)]], 422);
-            }
+        $specError = $this->validateProductSpecifications($db, $specArray, $categoryName, $subCategoryName, $listingTypeCatName);
+        if ($specError !== null) {
+            return $this->respond($specError, 422);
         }
+        // Gemini-B6_2026-12-20 END
 
         // Validate brand listing type compatibility
         $orignalBrandId = $updateData['orignal_brand_id'] ?? $product['orignal_brand_id'] ?? null;
@@ -4040,6 +4077,102 @@ class SellerApi extends BaseApiController
 
         return ['success' => true];
     }
+
+    // Gemini-B6_2026-12-20 START
+    /**
+     * Validate required attributes and logical numeric bounds (min_value / max_value)
+     * across both required and optional product specifications.
+     */
+    private function validateProductSpecifications($db, $specArray, string $categoryName, string $subCategoryName, string $listingTypeCatName): ?array
+    {
+        $requiredAttributes = $this->getRequiredAttributes($db, $categoryName, $subCategoryName, $listingTypeCatName);
+
+        if (!empty($requiredAttributes)) {
+            if (!is_array($specArray) || empty($specArray)) {
+                return [
+                    'success' => false,
+                    'message' => 'Validation failed',
+                    'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $requiredAttributes)],
+                ];
+            }
+
+            $missingAttributes = [];
+            foreach ($requiredAttributes as $attrName) {
+                if (!isset($specArray[$attrName]) || trim((string) $specArray[$attrName]) === '') {
+                    $missingAttributes[] = $attrName;
+                }
+            }
+
+            if (!empty($missingAttributes)) {
+                return [
+                    'success' => false,
+                    'message' => 'Validation failed',
+                    'errors' => ['specifications' => 'Required attributes are missing: ' . implode(', ', $missingAttributes)],
+                ];
+            }
+        }
+
+        if (!is_array($specArray) || empty($specArray) || !$db->tableExists('attributes')) {
+            return null;
+        }
+
+        $allAttrs = $db->table('attributes')->get()->getResultArray();
+        $attrsByName = [];
+        foreach ($allAttrs as $a) {
+            $key = strtolower(trim((string) ($a['name'] ?? '')));
+            if ($key !== '') {
+                $attrsByName[$key] = $a;
+            }
+        }
+
+        $numericErrors = [];
+        foreach ($specArray as $specName => $specVal) {
+            $rawVal = trim((string) $specVal);
+            if ($rawVal === '') {
+                continue;
+            }
+            $meta = $attrsByName[strtolower(trim((string) $specName))] ?? null;
+            if (!$meta) {
+                continue;
+            }
+            $attrType = strtolower(trim((string) ($meta['type'] ?? '')));
+            if (!in_array($attrType, ['number', 'numeric', 'integer', 'range'], true)) {
+                continue;
+            }
+            if (!is_numeric($rawVal)) {
+                $numericErrors[$specName] = "{$specName} must be a valid number.";
+                continue;
+            }
+            $numVal = (float) $rawVal;
+            $hasMin = isset($meta['min_value']) && $meta['min_value'] !== null && $meta['min_value'] !== '';
+            $hasMax = isset($meta['max_value']) && $meta['max_value'] !== null && $meta['max_value'] !== '';
+            $minBound = $hasMin ? (float) $meta['min_value'] : null;
+            $maxBound = $hasMax ? (float) $meta['max_value'] : null;
+
+            if ($minBound !== null && $numVal < $minBound) {
+                $numericErrors[$specName] = $maxBound !== null
+                    ? "{$specName} must be between {$minBound} and {$maxBound}."
+                    : "{$specName} must be at least {$minBound}.";
+            } elseif ($maxBound !== null && $numVal > $maxBound) {
+                $numericErrors[$specName] = $minBound !== null
+                    ? "{$specName} must be between {$minBound} and {$maxBound}."
+                    : "{$specName} must not exceed {$maxBound}.";
+            } elseif ($minBound === null && $numVal <= 0) {
+                $numericErrors[$specName] = "{$specName} must be greater than 0.";
+            }
+        }
+
+        if (!empty($numericErrors)) {
+            return [
+                'success' => false,
+                'message' => implode(' ', array_values($numericErrors)),
+                'errors' => $numericErrors,
+            ];
+        }
+
+        return null;
+    }
+    // Gemini-B6_2026-12-20 END
 
     /**
      * Get required attributes for a product based on its category/sub-category

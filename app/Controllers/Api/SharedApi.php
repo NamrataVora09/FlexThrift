@@ -1288,6 +1288,15 @@ class SharedApi extends BaseApiController
             if (!isset($attr['placeholder'])) {
                 $attr['placeholder'] = '';
             }
+
+            // Gemini-B6_2026-12-20 START
+            $attr['min_value'] = isset($attr['min_value']) && $attr['min_value'] !== null && $attr['min_value'] !== ''
+                ? (float) $attr['min_value']
+                : null;
+            $attr['max_value'] = isset($attr['max_value']) && $attr['max_value'] !== null && $attr['max_value'] !== ''
+                ? (float) $attr['max_value']
+                : null;
+            // Gemini-B6_2026-12-20 END
             
             // Initialize entity linking fields
             $attr['entity_types'] = [];
@@ -2179,4 +2188,41 @@ class SharedApi extends BaseApiController
 
         return $this->respond(['success' => true, 'data' => $setting]);
     }
+
+    // Gemini-B3_2026-12-20 START
+    /**
+     * GET /api/v1/sitemap-data
+     * Returns all approved products and active CMS pages for dynamic Next.js sitemap.xml generation.
+     */
+    public function sitemapData()
+    {
+        $db = \Config\Database::connect();
+
+        $products = $db->table('products')
+            ->select('id, title, updated_at, created_at')
+            ->where('status', 'approved')
+            ->orderBy('updated_at', 'DESC')
+            ->orderBy('id', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        $cmsPages = [];
+        if ($db->tableExists('cms_pages')) {
+            $cmsPages = $db->table('cms_pages')
+                ->select('slug, updated_at, created_at')
+                ->where('status', 'active')
+                ->orderBy('updated_at', 'DESC')
+                ->get()
+                ->getResultArray();
+        }
+
+        return $this->respond([
+            'success' => true,
+            'data' => [
+                'products' => $products,
+                'cms_pages' => $cmsPages,
+            ],
+        ]);
+    }
+    // Gemini-B3_2026-12-20 END
 }

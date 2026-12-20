@@ -1,3 +1,6 @@
+// Gemini-B5_2026-12-20 START
+// OLD CODE — retained for reference (moved to CmsPageClient.tsx without client-only SeoManager)
+/*
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -6,154 +9,93 @@ import { api } from '@/lib/api';
 import LandingNavbar from '@/components/layout/LandingNavbar';
 import Footer from '@/components/layout/Footer';
 import SeoManager from '@/components/shared/SeoManager';
+...
+*/
 
-interface CmsPage {
-  id: number;
-  slug: string;
-  title: string;
-  content: string;
-  updated_at: string;
-}
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import CmsPageClient, { CmsPage } from './CmsPageClient';
+import { getSeoSetting } from '@/lib/server-fetch';
+import { getApiBaseUrl, getSiteUrl } from '@/lib/seo';
 
-export default function PublicCmsPage() {
-  const { slug } = useParams();
-  const [page, setPage] = useState<CmsPage | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+export const revalidate = 0;
 
-  useEffect(() => {
-    if (!slug) return;
-    setLoading(true);
-    api.get<CmsPage>(`/cms-page/${slug}`).then((res) => {
-      if (res.success && res.data) {
-        setPage(res.data);
-      } else {
-        setError(res.message || 'Page not found');
-      }
-      setLoading(false);
+const API_BASE = getApiBaseUrl();
+
+async function fetchCmsPageServer(slug: string): Promise<{ page: CmsPage | null; is404: boolean }> {
+  try {
+    const res = await fetch(`${API_BASE}/cms-page/${encodeURIComponent(slug)}`, {
+      cache: 'no-store',
     });
-  }, [slug]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col">
-        <LandingNavbar />
-        <main className="flex-grow container py-5 text-center">
-          <div className="spinner-border text-gold"></div>
-        </main>
-        <Footer />
-      </div>
-    );
+    if (res.status === 404) {
+      return { page: null, is404: true };
+    }
+    if (!res.ok) {
+      return { page: null, is404: false };
+    }
+    const json = await res.json();
+    if (json?.success && json?.data) {
+      return { page: json.data as CmsPage, is404: false };
+    }
+    return { page: null, is404: false };
+  } catch {
+    return { page: null, is404: false };
   }
-
-  if (error || !page) {
-    return (
-      <div className="min-h-screen flex flex-col">
-        <LandingNavbar />
-        <main className="flex-grow container py-5 text-center">
-          <h1 className="display-4 fw-bold">404</h1>
-          <p className="lead">{error || 'Page not found'}</p>
-          <a href="/" className="btn btn-gold rounded-pill px-4">Back to Home</a>
-        </main>
-        <Footer />
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen flex flex-col bg-white">
-      <SeoManager pageKey={`cms_${slug}`} defaultTitle={`${page.title} — FlexMarket`} />
-      <LandingNavbar />
-      
-      <main className="flex-grow">
-        {/* Header Section */}
-        {/*Namrata 24th Sep-BugUI.30 Start*/}
-        {/*<div className="bg-light py-5 border-bottom mb-5">*/}
-        {/*Namrata 24th Sep-BugUI.30 End*/}
-        <div className="py-5 mb-5">
-          <div className="container">
-            {/*Namrata 24th Sep-BugUI.30 Start*/}
-            {/*<h1 className="display-5 fw-bold mb-0" style={{ color: '#1e2022' }}>{page.title}</h1>*/}
-            <h1
-              style={{ 
-                fontFamily: 'Poppins, sans-serif', 
-                fontWeight: 500, 
-                fontSize: '26px', 
-                color: 'rgb(26, 26, 26)', 
-                marginBottom: '0.5rem' 
-              }}
-            >
-              {/*Namrata 24th Sep-BugUI.30 End*/}
-              {page.title}
-            </h1>
-            <nav aria-label="breadcrumb">
-              <ol className="breadcrumb mb-0 mt-2">
-                <li className="breadcrumb-item"><a href="/" className="text-decoration-none text-muted">Home</a></li>
-                <li className="breadcrumb-item active text-gold" aria-current="page">{page.title}</li>
-              </ol>
-            </nav>
-          </div>
-        </div>
-
-        {/* Content Section */}
-        <div className="container pb-5">
-          {/*Namrata 24th Sep-BugUI.30 Start*/}
-          {/*<div className="row justify-content-center">
-            <div className="col-lg-10"> */}
-            {/*Namrata 24th Sep-BugUI.30 End*/}
-              <div 
-                className="cms-content"
-                style={{ 
-                  fontSize: '1.1rem', 
-                  lineHeight: '1.8',
-                  color: '#4b566b'
-                }}
-                dangerouslySetInnerHTML={{ __html: page.content }} 
-              />
-              
-              <div className="mt-5 pt-4 border-top text-muted small">
-                Last updated: {new Date(page.updated_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-              </div>
-              {/*Namrata 24th Sep-BugUI.30 Start*/}
-            {/* </div>
-          </div> */}
-          {/*Namrata 24th Sep-BugUI.30 End*/}
-        </div>
-      </main>
-
-      <Footer />
-
-      <style jsx global>{`
-        .cms-content h1, .cms-content h2, .cms-content h3 {
-          color: #1e2022;
-          margin-top: 2rem;
-          margin-bottom: 1rem;
-          font-weight: 700;
-        }
-        .cms-content p {
-          margin-bottom: 1.25rem;
-        }
-        .cms-content ul, .cms-content ol {
-          margin-bottom: 1.25rem;
-          padding-left: 2rem;
-        }
-        .cms-content li {
-          margin-bottom: 0.5rem;
-        }
-        .btn-gold {
-          background: #ffc63a;
-          color: #212529;
-          font-weight: 600;
-          border: none;
-        }
-        .btn-gold:hover {
-          background: #ffb700;
-          transform: translateY(-1px);
-        }
-        .text-gold {
-          color: #ffc63a;
-        }
-      `}</style>
-    </div>
-  );
 }
+
+export async function generateMetadata({
+  params,
+}: {
+  params: { slug: string };
+}): Promise<Metadata> {
+  const cleanSlug = (params.slug || '').trim();
+  const [cmsResult, seo] = await Promise.all([
+    fetchCmsPageServer(cleanSlug),
+    getSeoSetting(`cms_${cleanSlug}`),
+  ]);
+
+  const cms = cmsResult.page;
+  if (!cms && !seo) {
+    return {
+      title: 'Page Not Found — FlexThrift',
+    };
+  }
+
+  const title = seo?.title || (cms ? `${cms.title} — FlexThrift Luxury Fashion Platform` : 'FlexThrift');
+  const plainDesc = cms?.content
+    ? cms.content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)
+    : undefined;
+  const description = seo?.meta_description || plainDesc || `${cms?.title || 'Information'} on FlexThrift.`;
+  const canonicalUrl = `${getSiteUrl()}/${encodeURIComponent(cleanSlug)}`;
+
+  return {
+    title,
+    description,
+    ...(seo?.meta_keywords ? { keywords: seo.meta_keywords } : {}),
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      title: seo?.og_title || title,
+      description: seo?.og_description || description,
+      url: canonicalUrl,
+      type: 'website',
+    },
+  };
+}
+
+export default async function PublicCmsPage({
+  params,
+}: {
+  params: { slug: string };
+}) {
+  const cleanSlug = (params.slug || '').trim();
+  const { page, is404 } = await fetchCmsPageServer(cleanSlug);
+
+  if (is404) {
+    notFound();
+  }
+
+  return <CmsPageClient slug={cleanSlug} initialPage={page} initialNotFound={false} />;
+}
+// Gemini-B5_2026-12-20 END

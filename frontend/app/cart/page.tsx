@@ -60,7 +60,10 @@ export default function CartPage() {
       <div className="cart-page" style={{ paddingTop: 100 }}>
         <nav className="navbar-main">
           <div className="container-fluid px-lg-5 d-flex align-items-center justify-content-between">
-            <Link className="navbar-brand-main" href="/">Flex Market</Link>
+            {/* Gemini-B3_2026-12-20 START */}
+            {/* <Link className="navbar-brand-main" href="/">Flex Market</Link> */}
+            <Link className="navbar-brand-main" href="/">FlexThrift</Link>
+            {/* Gemini-B3_2026-12-20 END */}
             <div className="d-flex align-items-center gap-3">
               <Link href="/buyer/browse" className="btn btn-outline-dark" style={{ borderRadius: 10, fontWeight: 600 }}>
                 <i className="bi bi-arrow-left me-1"></i> Continue Shopping

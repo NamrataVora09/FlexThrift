@@ -310,22 +310,84 @@ class BuyerApi extends BaseApiController
             }
         }
 
-        // Dynamic specs: AND between keys, OR within each key's values array
+        // Dynamic specs: AND between keys, supporting ranges ({min, max}), text ({text}), and picklist arrays
         if ($specs) {
+            // Gemini-B6_2026-12-20 START
+            // OLD CODE — retained for reference
+            // $specsArr = json_decode($specs, true) ?: [];
+            // foreach ($specsArr as $key => $val) {
+            //     if ($key === '')
+            //         continue;
+            //     $path = '$.' . json_encode($key);
+            //     $escapedPath = $db->escape($path);
+            //     $vals = is_array($val) ? array_filter($val, fn($v) => $v !== '') : ($val !== '' ? [$val] : []);
+            //     if (empty($vals))
+            //         continue;
+            //     $builder->groupStart();
+            //     $first = true;
+            //     foreach ($vals as $v) {
+            //         $escapedVal = $db->escape($v);
+            //         $expr = "JSON_UNQUOTE(JSON_EXTRACT(p.specifications, $escapedPath)) = $escapedVal";
+            //         if ($first) {
+            //             $builder->where($expr, null, false);
+            //             $first = false;
+            //         } else {
+            //             $builder->orWhere($expr, null, false);
+            //         }
+            //     }
+            //     $builder->groupEnd();
+            // }
             $specsArr = json_decode($specs, true) ?: [];
             foreach ($specsArr as $key => $val) {
-                if ($key === '')
+                if ($key === '') {
                     continue;
-                $path = '$.' . json_encode($key);
+                }
+                $path = '$.' . json_encode((string) $key, JSON_UNESCAPED_SLASHES);
                 $escapedPath = $db->escape($path);
-                $vals = is_array($val) ? array_filter($val, fn($v) => $v !== '') : ($val !== '' ? [$val] : []);
-                if (empty($vals))
+                $jsonExpr = "JSON_UNQUOTE(JSON_EXTRACT(p.specifications, $escapedPath))";
+
+                // Numeric min/max range filter: {"min": "...", "max": "..."}
+                if (is_array($val) && (array_key_exists('min', $val) || array_key_exists('max', $val))) {
+                    $minRaw = isset($val['min']) && $val['min'] !== '' && is_numeric($val['min']) ? (float) $val['min'] : null;
+                    $maxRaw = isset($val['max']) && $val['max'] !== '' && is_numeric($val['max']) ? (float) $val['max'] : null;
+                    if ($minRaw === null && $maxRaw === null) {
+                        continue;
+                    }
+                    $builder->groupStart();
+                    $builder->where("$jsonExpr IS NOT NULL", null, false);
+                    $builder->where("$jsonExpr != ''", null, false);
+                    $builder->where("$jsonExpr REGEXP '^-?[0-9]+(\\\\.[0-9]+)?$'", null, false);
+                    if ($minRaw !== null) {
+                        $builder->where("CAST($jsonExpr AS DECIMAL(10,2)) >= " . $db->escape($minRaw), null, false);
+                    }
+                    if ($maxRaw !== null) {
+                        $builder->where("CAST($jsonExpr AS DECIMAL(10,2)) <= " . $db->escape($maxRaw), null, false);
+                    }
+                    $builder->groupEnd();
                     continue;
+                }
+
+                // Text substring filter: {"text": "..."}
+                if (is_array($val) && array_key_exists('text', $val)) {
+                    $textVal = trim((string) ($val['text'] ?? ''));
+                    if ($textVal === '') {
+                        continue;
+                    }
+                    $escapedLike = $db->escape('%' . strtolower($textVal) . '%');
+                    $builder->where("LOWER(COALESCE($jsonExpr, '')) LIKE $escapedLike", null, false);
+                    continue;
+                }
+
+                // Multi-select picklist values array or scalar exact match
+                $vals = is_array($val) ? array_filter($val, fn($v) => $v !== '' && !is_array($v)) : ($val !== '' ? [$val] : []);
+                if (empty($vals)) {
+                    continue;
+                }
                 $builder->groupStart();
                 $first = true;
                 foreach ($vals as $v) {
-                    $escapedVal = $db->escape($v);
-                    $expr = "JSON_UNQUOTE(JSON_EXTRACT(p.specifications, $escapedPath)) = $escapedVal";
+                    $escapedVal = $db->escape((string) $v);
+                    $expr = "$jsonExpr = $escapedVal";
                     if ($first) {
                         $builder->where($expr, null, false);
                         $first = false;
@@ -335,6 +397,7 @@ class BuyerApi extends BaseApiController
                 }
                 $builder->groupEnd();
             }
+            // Gemini-B6_2026-12-20 END
         }
         // ─────────────────────────────────────────────────────────────────────
 
@@ -399,6 +462,79 @@ class BuyerApi extends BaseApiController
             'state_cities' => $mergedStateCities,
         ];
         // Gemini-F1_2026-11-28 END
+
+        // Gemini-B6_2026-12-20 START
+        $specRanges = [];
+        if ($db->tableExists('attributes')) {
+            $numAttrs = $db->table('attributes')
+                ->whereIn('type', ['number', 'numeric', 'integer', 'range'])
+                ->get()
+                ->getResultArray();
+
+            $attrBoundsByName = [];
+            foreach ($numAttrs as $na) {
+                $attrName = trim((string) ($na['name'] ?? ''));
+                if ($attrName === '') {
+                    continue;
+                }
+                $cfgMin = isset($na['min_value']) && $na['min_value'] !== null && $na['min_value'] !== '' ? (float) $na['min_value'] : null;
+                $cfgMax = isset($na['max_value']) && $na['max_value'] !== null && $na['max_value'] !== '' ? (float) $na['max_value'] : null;
+                $attrBoundsByName[$attrName] = [
+                    'cfg_min' => $cfgMin,
+                    'cfg_max' => $cfgMax,
+                    'data_min' => null,
+                    'data_max' => null,
+                ];
+            }
+
+            if (!empty($attrBoundsByName)) {
+                $specRows = $db->query("SELECT specifications FROM products WHERE status = 'approved' AND specifications IS NOT NULL AND specifications != '' AND specifications != '{}'")->getResultArray();
+                foreach ($specRows as $sr) {
+                    $parsed = json_decode((string) ($sr['specifications'] ?? ''), true);
+                    if (!is_array($parsed)) {
+                        continue;
+                    }
+                    foreach ($parsed as $sKey => $sVal) {
+                        if (!isset($attrBoundsByName[$sKey]) || !is_numeric($sVal)) {
+                            continue;
+                        }
+                        $valNum = (float) $sVal;
+                        $bounds = &$attrBoundsByName[$sKey];
+                        if ($bounds['cfg_min'] !== null && $valNum < $bounds['cfg_min']) {
+                            continue;
+                        }
+                        if ($bounds['cfg_max'] !== null && $valNum > $bounds['cfg_max']) {
+                            continue;
+                        }
+                        if ($bounds['cfg_max'] === null && ($valNum <= 0 || $valNum > 1000)) {
+                            continue;
+                        }
+                        if ($bounds['data_min'] === null || $valNum < $bounds['data_min']) {
+                            $bounds['data_min'] = $valNum;
+                        }
+                        if ($bounds['data_max'] === null || $valNum > $bounds['data_max']) {
+                            $bounds['data_max'] = $valNum;
+                        }
+                    }
+                    unset($bounds);
+                }
+
+                foreach ($attrBoundsByName as $attrName => $b) {
+                    $minVal = $b['cfg_min'] ?? ($b['data_min'] !== null ? floor($b['data_min']) : 0);
+                    $maxVal = $b['cfg_max'] ?? ($b['data_max'] !== null ? ceil($b['data_max']) : 100);
+                    if ($maxVal <= $minVal) {
+                        $maxVal = $minVal + 10;
+                    }
+                    $specRanges[$attrName] = [
+                        'min' => (float) $minVal,
+                        'max' => (float) $maxVal,
+                        'data_min' => $b['data_min'],
+                        'data_max' => $b['data_max'],
+                    ];
+                }
+            }
+        }
+        // Gemini-B6_2026-12-20 END
         // ─────────────────────────────────────────────────────────────────────
 
         return $this->respond([
@@ -437,6 +573,8 @@ class BuyerApi extends BaseApiController
                         ['value' => 'rent', 'label' => 'Rent'],
                 ],
                     'locations' => $mergedLocations,
+                    // Gemini-B6_2026-12-20
+                    'spec_ranges' => $specRanges,
                 ],
                 // Gemini-F1_2026-11-28 END
             ],

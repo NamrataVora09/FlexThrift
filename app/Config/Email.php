@@ -7,7 +7,11 @@ use CodeIgniter\Config\BaseConfig;
 class Email extends BaseConfig
 {
     public string $fromEmail  = 'info@webappsofttech.com';
-    public string $fromName   = 'Flex Market';
+    // Gemini-B3_2026-12-20 START
+    // OLD CODE — retained for reference
+    // public string $fromName   = 'Flex Market';
+    public string $fromName   = 'FlexThrift';
+    // Gemini-B3_2026-12-20 END
     public string $recipients = '';
 
     /**

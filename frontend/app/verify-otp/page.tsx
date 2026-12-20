@@ -119,7 +119,10 @@ export default function VerifyOtpPage() {
 
       <div className="auth-page">
         <div className="auth-card">
-          <Link href="/" className="auth-logo">Flex Market<span>.</span></Link>
+          {/* Gemini-B3_2026-12-20 START */}
+          {/* <Link href="/" className="auth-logo">Flex Market<span>.</span></Link> */}
+          <Link href="/" className="auth-logo">FlexThrift<span>.</span></Link>
+          {/* Gemini-B3_2026-12-20 END */}
           <h1 className="auth-heading">Verify OTP</h1>
           <p className="auth-sub">Enter the 6-digit code sent to <strong>{email}</strong></p>
 

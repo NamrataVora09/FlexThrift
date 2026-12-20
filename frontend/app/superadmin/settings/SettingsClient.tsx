@@ -423,11 +423,17 @@ export default function SettingsClient() {
               </div>
               <div className="col-md-6">
                 <label className="form-label fw-semibold">From Email</label>
-                <input type="email" className="form-control" style={inputStyle} value={settings.smtp_from_email || ''} onChange={(e) => update('smtp_from_email', e.target.value)} placeholder="noreply@flexmarket.com" />
+                {/* Gemini-B3_2026-12-20 START */}
+                {/* <input type="email" className="form-control" style={inputStyle} value={settings.smtp_from_email || ''} onChange={(e) => update('smtp_from_email', e.target.value)} placeholder="noreply@flexmarket.com" /> */}
+                <input type="email" className="form-control" style={inputStyle} value={settings.smtp_from_email || ''} onChange={(e) => update('smtp_from_email', e.target.value)} placeholder="noreply@flexthrift.in" />
+                {/* Gemini-B3_2026-12-20 END */}
               </div>
               <div className="col-md-6">
                 <label className="form-label fw-semibold">From Name</label>
-                <input className="form-control" style={inputStyle} value={settings.smtp_from_name || ''} onChange={(e) => update('smtp_from_name', e.target.value)} placeholder="Flex Market" />
+                {/* Gemini-B3_2026-12-20 START */}
+                {/* <input className="form-control" style={inputStyle} value={settings.smtp_from_name || ''} onChange={(e) => update('smtp_from_name', e.target.value)} placeholder="Flex Market" /> */}
+                <input className="form-control" style={inputStyle} value={settings.smtp_from_name || ''} onChange={(e) => update('smtp_from_name', e.target.value)} placeholder="FlexThrift" />
+                {/* Gemini-B3_2026-12-20 END */}
               </div>
             </div>
           </Section>
