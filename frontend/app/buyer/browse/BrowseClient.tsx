@@ -37,6 +37,8 @@ interface Product {
   status: string;
   orignal_brand?: string;
   seller_brand?: string;
+  // Gemini-F7_2026-12-25
+  display_tier?: 'top_pick' | 'premium' | 'choosen' | null;
 }
 
 interface ListingType {

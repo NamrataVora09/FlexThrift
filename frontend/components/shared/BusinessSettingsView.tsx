@@ -60,6 +60,8 @@ interface SettingsData {
 // ==================== CONSTANTS ====================
 const TABS = [
   { key: 'pricing', label: 'Pricing Rules', icon: 'bi-tag' },
+  // Gemini-F7_2026-12-25
+  { key: 'tiers', label: 'Display Tiers', icon: 'bi-trophy' },
   { key: 'offers', label: 'Offer Settings', icon: 'bi-chat-left-quote' },
   { key: 'images', label: 'Image Settings', icon: 'bi-images' },
   { key: 'smtp', label: 'SMTP Settings', icon: 'bi-envelope-at' },
@@ -121,10 +123,16 @@ const FIELD_MAP: Record<string, { label: string; hint?: string; type?: string }>
   support_phone: { label: 'Support Phone' },
   support_hours: { label: 'Support Hours', hint: 'e.g. 9:00 AM - 6:00 PM (Mon-Sat)' },
   registration_terms: { label: 'Registration Terms & Conditions Text', type: 'textarea', hint: 'Configure the terms and conditions text displayed to users in the popup during registration.' },
+  // Gemini-F7_2026-12-25 START
+  top_picks_limit: { label: 'Max Top Picks Displayed', type: 'number', hint: 'Maximum number of Tier 1 Top Picks shown first on Browse (default: 5).' },
+  choosen_limit: { label: 'Max Choosen Displayed', type: 'number', hint: 'Maximum number of Tier 3 Choosen products shown before Normal items (default: 3).' },
+  // Gemini-F7_2026-12-25 END
 };
 
 const TAB_FIELDS: Record<string, string[]> = {
   pricing: ['sale_base_discount', 'usage_no_dep_max', 'sale_depreciation_per_use', 'sale_max_additional_depreciation', 'rental_base_deposit_deduction', 'fallback_rental_cost_per_day'],
+  // Gemini-F7_2026-12-25
+  tiers: ['top_picks_limit', 'choosen_limit'],
   offers: ['offer_acceptance_limit_days', 'seller_rating_period_days', 'seller_rejection_window_hours', 'buyer_rating_period_days', 'min_rental_days'],
   images: ['max_product_images', 'max_image_size_mb', 'image_upload_guidelines'],
   smtp: ['smtp_host', 'smtp_port', 'smtp_encryption', 'smtp_username', 'smtp_password', 'smtp_from_email', 'smtp_from_name'],
@@ -458,7 +466,11 @@ export default function BusinessSettingsView() {
       'referral_referrer_reward',
       'referral_receiver_reward',
       'referral_max_discount_percent',
-      'referral_min_purchase'
+      'referral_min_purchase',
+      // Gemini-F7_2026-12-25 START
+      'top_picks_limit',
+      'choosen_limit',
+      // Gemini-F7_2026-12-25 END
     ];
 
     for (const key of referralIntFields) {
@@ -575,14 +587,27 @@ export default function BusinessSettingsView() {
       </div>
     );
     const colSize = key.includes('smtp_port') || key.includes('smtp_encryption') ? 3 : key.includes('smtp') ? 6 : 4;
+    // Gemini-F7_2026-12-25 START
+    const isTierLimitKey = key === 'top_picks_limit' || key === 'choosen_limit';
+    const effectiveVal = isTierLimitKey && val === '' ? (key === 'top_picks_limit' ? '5' : '3') : val;
+    // OLD CODE — retained for reference
+    // return (
+    //   <div className={`col-md-${colSize} mb-3`} key={key}>
+    //     <label className="form-label" style={labelStyle}>{field.label}</label>
+    //     <input type={key.includes('days') || key.includes('hours') || key.includes('rate') || key.includes('charge') || key.includes('value') || key.includes('amount') || key.includes('max') || key.includes('min') || key.includes('port') || key.includes('fee') || key.includes('discount') || key.includes('dep') || key.includes('percent') ? 'number' : 'text'}
+    //       className="form-control" style={inputStyle} value={val} min={1} step={['offer_acceptance_limit_days', 'seller_rating_period_days', 'seller_rejection_window_hours', 'buyer_rating_period_days', 'min_rental_days'].includes(key) ? '1' : '0.1'} onChange={(e) => update(key, e.target.value)} />
+    //     {field.hint && <div className="form-text small">{field.hint}</div>}
+    //   </div>
+    // );
     return (
       <div className={`col-md-${colSize} mb-3`} key={key}>
         <label className="form-label" style={labelStyle}>{field.label}</label>
-        <input type={key.includes('days') || key.includes('hours') || key.includes('rate') || key.includes('charge') || key.includes('value') || key.includes('amount') || key.includes('max') || key.includes('min') || key.includes('port') || key.includes('fee') || key.includes('discount') || key.includes('dep') || key.includes('percent') ? 'number' : 'text'}
-          className="form-control" style={inputStyle} value={val} min={1} step={['offer_acceptance_limit_days', 'seller_rating_period_days', 'seller_rejection_window_hours', 'buyer_rating_period_days', 'min_rental_days'].includes(key) ? '1' : '0.1'} onChange={(e) => update(key, e.target.value)} />
+        <input type={field.type === 'number' || key.includes('limit') || key.includes('days') || key.includes('hours') || key.includes('rate') || key.includes('charge') || key.includes('value') || key.includes('amount') || key.includes('max') || key.includes('min') || key.includes('port') || key.includes('fee') || key.includes('discount') || key.includes('dep') || key.includes('percent') ? 'number' : 'text'}
+          className="form-control" style={inputStyle} value={effectiveVal} min={isTierLimitKey ? 0 : 1} step={isTierLimitKey || ['offer_acceptance_limit_days', 'seller_rating_period_days', 'seller_rejection_window_hours', 'buyer_rating_period_days', 'min_rental_days'].includes(key) ? '1' : '0.1'} onChange={(e) => update(key, e.target.value)} />
         {field.hint && <div className="form-text small">{field.hint}</div>}
       </div>
     );
+    // Gemini-F7_2026-12-25 END
   };
 
   // ==================== BADGE HELPER ====================

@@ -103,6 +103,25 @@ export default function SettingsClient() {
       ga4_enabled: gaEnabled ? '1' : '0',
     };
 
+    // Gemini-F7_2026-12-25 START
+    const tierLimitChecks: Array<{ key: 'top_picks_limit' | 'choosen_limit'; label: string; def: string }> = [
+      { key: 'top_picks_limit', label: 'Max Top Picks Displayed', def: '5' },
+      { key: 'choosen_limit', label: 'Max Choosen Displayed', def: '3' },
+    ];
+    for (const item of tierLimitChecks) {
+      const raw = settings[item.key] !== undefined && String(settings[item.key]).trim() !== ''
+        ? String(settings[item.key]).trim()
+        : item.def;
+      const num = Number(raw);
+      if (!Number.isInteger(num) || num < 0 || raw.includes('.')) {
+        toastError('settings_save_error', `${item.label} must be a whole integer greater than or equal to 0.`);
+        return;
+      }
+      // OLD CODE — retained for reference: payload[item.key] = String(num);
+      (payload as Record<string, string>)[item.key] = String(num);
+    }
+    // Gemini-F7_2026-12-25 END
+
     setSaving(true);
     const res = await api.post('/superadmin/update-settings', payload);
     setSaving(false);
@@ -257,6 +276,34 @@ export default function SettingsClient() {
                   Maximum allowed original price per product. Platform ceiling: <strong>₹100 Crore</strong>.
                 </small>
               </div>
+              {/* Gemini-F7_2026-12-25 START */}
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Max Top Picks Displayed</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  className="form-control"
+                  style={inputStyle}
+                  value={settings.top_picks_limit !== undefined ? settings.top_picks_limit : '5'}
+                  onChange={(e) => update('top_picks_limit', e.target.value)}
+                />
+                <small className="text-muted">Max Tier 1 Top Picks shown first on Browse (default: 5)</small>
+              </div>
+              <div className="col-md-4">
+                <label className="form-label fw-semibold">Max Choosen Displayed</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  className="form-control"
+                  style={inputStyle}
+                  value={settings.choosen_limit !== undefined ? settings.choosen_limit : '3'}
+                  onChange={(e) => update('choosen_limit', e.target.value)}
+                />
+                <small className="text-muted">Max Tier 3 Choosen products shown before Normal items (default: 3)</small>
+              </div>
+              {/* Gemini-F7_2026-12-25 END */}
               <div className="col-12">
                 <Toggle
                   label="Admin Review Required for New Products"

@@ -276,6 +276,8 @@ function register_api_routes($routes)
         $routes->post('delete-product/(:num)', 'Api\SuperAdminApi::deleteProduct/$1');
         $routes->post('bulk-delete-rejected', 'Api\SuperAdminApi::bulkDeleteRejected');
         $routes->post('toggle-featured/(:num)', 'Api\SuperAdminApi::toggleFeatured/$1');
+        // Gemini-F7_2026-12-25
+        $routes->post('update-display-tier/(:num)', 'Api\SuperAdminApi::updateDisplayTier/$1');
         $routes->get('get-product-detail/(:num)', 'Api\SuperAdminApi::getProductDetail/$1');
         $routes->get('get-product-images/(:num)', 'Api\SuperAdminApi::getProductImages/$1');
         $routes->get('get-edit-requests', 'Api\SuperAdminApi::getEditRequests');

@@ -682,6 +682,29 @@ class SellerApi extends BaseApiController
             $isAutoApproved = false;
         }
 
+        // Gemini-F7_2026-12-25 START
+        $autoDisplayTier = null;
+        if ($jwtUser['role'] !== 'super_admin') {
+            $nowSubCheck = date('Y-m-d H:i:s');
+            $activePremiumSub = $db->table('user_subscriptions us')
+                ->select('sp.id, sp.name, sp.is_featured')
+                ->join('subscription_plans sp', 'sp.id = us.plan_id')
+                ->where('us.user_id', $userId)
+                ->where('us.is_active', 1)
+                ->where('us.starts_at <=', $nowSubCheck)
+                ->where('us.expires_at >=', $nowSubCheck)
+                ->where('sp.user_type', 'seller')
+                ->groupStart()
+                    ->where('sp.is_featured', 1)
+                    ->orWhere('LOWER(sp.name) LIKE', '%premium%')
+                ->groupEnd()
+                ->get()->getRowArray();
+            if ($activePremiumSub) {
+                $autoDisplayTier = 'premium';
+            }
+        }
+        // Gemini-F7_2026-12-25 END
+
         $productData = [
             'seller_id' => $userId,
             'title' => $data['title'],
@@ -718,6 +741,8 @@ class SellerApi extends BaseApiController
             'dispatch_city' => $resolvedCity,
             // Gemini-F2_2026-11-28 END
             'specifications' => $data['specifications'] ?? null,
+            // Gemini-F7_2026-12-25
+            'display_tier' => $autoDisplayTier,
             'status' => $isAutoApproved ? 'approved' : 'pending',
             'created_at' => date('Y-m-d H:i:s'),
             'updated_at' => date('Y-m-d H:i:s'),

@@ -2539,6 +2539,8 @@ class SuperAdminApi extends AdminApi
             'seller_rejection_window_hours',
             'buyer_rating_period_days'
         ];
+        // Gemini-F7_2026-12-25
+        $nonNegativeIntFields = ['top_picks_limit', 'choosen_limit'];
 
         $normalized = [];
         foreach ($data as $key => $value) {
@@ -2549,6 +2551,15 @@ class SuperAdminApi extends AdminApi
                     return $this->respond(['success' => false, 'message' => "{$fieldName} must be an integer greater than or equal to 1."], 400);
                 }
                 $value = (string)$valInt;
+            // Gemini-F7_2026-12-25 START
+            } elseif (in_array($key, $nonNegativeIntFields, true)) {
+                $valInt = filter_var($value, FILTER_VALIDATE_INT);
+                if ($valInt === false || $valInt < 0 || strpos((string) $value, '.') !== false) {
+                    $fieldName = ucwords(str_replace('_', ' ', $key));
+                    return $this->respond(['success' => false, 'message' => "{$fieldName} must be a whole integer greater than or equal to 0."], 400);
+                }
+                $value = (string) $valInt;
+            // Gemini-F7_2026-12-25 END
             } elseif ($key === 'ga4_enabled') {
                 $value = ($value === '1' || $value === 1 || $value === true || $value === 'true') ? '1' : '0';
             } elseif ($key === 'ga4_measurement_id') {
@@ -3166,14 +3177,111 @@ class SuperAdminApi extends AdminApi
         $total = $builder->countAllResults(false);
         $products = $builder->orderBy('p.created_at', 'DESC')->limit($perPage, $offset)->get()->getResultArray();
 
+        // Gemini-F7_2026-12-25 START
+        // OLD CODE — retained for reference
+        // return $this->respond([
+        //     'success' => true,
+        //     'data' => [
+        //         'products' => $products,
+        //         'pagination' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'total_pages' => (int) ceil($total / $perPage)],
+        //     ],
+        // ]);
         return $this->respond([
             'success' => true,
             'data' => [
-                'products' => $products,
-                'pagination' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'total_pages' => (int) ceil($total / $perPage)],
+                'products'     => $products,
+                'tier_summary' => $this->getDisplayTierSummary($db),
+                'pagination'   => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'total_pages' => (int) ceil($total / $perPage)],
             ],
         ]);
     }
+
+    private function getDisplayTierSummary($db): array
+    {
+        return [
+            'top_picks_limit' => max(0, (int) getSystemSetting('top_picks_limit', 5)),
+            'choosen_limit'   => max(0, (int) getSystemSetting('choosen_limit', 3)),
+            'top_pick_count'  => (int) $db->table('products')->where('display_tier', 'top_pick')->countAllResults(),
+            'choosen_count'   => (int) $db->table('products')->where('display_tier', 'choosen')->countAllResults(),
+        ];
+    }
+
+    public function updateDisplayTier($productId)
+    {
+        $jwtUser = $this->request->jwt_user ?? [];
+        if (($jwtUser['role'] ?? '') !== 'super_admin') {
+            return $this->respond(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $db = \Config\Database::connect();
+        $product = $db->table('products')->where('id', $productId)->get()->getRowArray();
+        if (!$product) {
+            return $this->respond(['success' => false, 'message' => 'Product not found.'], 404);
+        }
+
+        $rawTier = $this->request->getJsonVar('display_tier');
+        if ($rawTier === null) {
+            $rawTier = $this->request->getPost('display_tier');
+        }
+        $normalized = is_string($rawTier) ? strtolower(trim($rawTier)) : '';
+        if ($normalized === '' || $normalized === 'none' || $normalized === 'normal') {
+            $newTier = null;
+        } else {
+            $newTier = $normalized;
+        }
+
+        if (!in_array($newTier, [null, 'top_pick', 'premium', 'choosen'], true)) {
+            return $this->respond(['success' => false, 'message' => 'Invalid display tier selected.'], 422);
+        }
+
+        if ($newTier === 'top_pick') {
+            $limit = max(0, (int) getSystemSetting('top_picks_limit', 5));
+            $otherCount = (int) $db->table('products')
+                ->where('display_tier', 'top_pick')
+                ->where('id !=', $productId)
+                ->countAllResults();
+            if ($limit <= 0 || $otherCount >= $limit) {
+                return $this->respond([
+                    'success'      => false,
+                    'message'      => "Maximum Top Picks limit ({$limit}) reached. Remove an existing Top Pick or increase Max Top Picks Displayed in Settings.",
+                    'tier_summary' => $this->getDisplayTierSummary($db),
+                ], 422);
+            }
+        } elseif ($newTier === 'choosen') {
+            $limit = max(0, (int) getSystemSetting('choosen_limit', 3));
+            $otherCount = (int) $db->table('products')
+                ->where('display_tier', 'choosen')
+                ->where('id !=', $productId)
+                ->countAllResults();
+            if ($limit <= 0 || $otherCount >= $limit) {
+                return $this->respond([
+                    'success'      => false,
+                    'message'      => "Maximum Choosen limit ({$limit}) reached. Remove an existing Choosen product or increase Max Choosen Displayed in Settings.",
+                    'tier_summary' => $this->getDisplayTierSummary($db),
+                ], 422);
+            }
+        }
+
+        $db->table('products')->where('id', $productId)->update([
+            'display_tier' => $newTier,
+            'updated_at'   => date('Y-m-d H:i:s'),
+        ]);
+
+        $labelMap = [
+            'top_pick' => 'Top Pick',
+            'premium'  => 'Premium',
+            'choosen'  => 'Choosen',
+        ];
+        $label = $newTier !== null ? ($labelMap[$newTier] ?? $newTier) : 'Normal (None)';
+
+        return $this->respond([
+            'success'      => true,
+            'message'      => "Product display tier updated to {$label}.",
+            'display_tier' => $newTier,
+            'tier_summary' => $this->getDisplayTierSummary($db),
+        ]);
+    }
+    // Gemini-F7_2026-12-25 END
 
     public function updateProductStatus($id)
     {

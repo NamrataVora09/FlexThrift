@@ -499,6 +499,8 @@ class SharedApi extends BaseApiController
             'Seller' => ['seller_rejection_window_hours'],
             'SMTP' => ['smtp_host', 'smtp_user', 'smtp_pass', 'smtp_port', 'smtp_crypto', 'smtp_from_email', 'smtp_from_name'],
             'Payment Gateway' => ['phonepe_env', 'phonepe_merchant_id', 'phonepe_client_id', 'phonepe_client_secret', 'phonepe_client_version'],
+            // Gemini-F7_2026-12-25
+            'Product Display Tiers' => ['top_picks_limit', 'choosen_limit'],
         ];
 
         // Load app messages
@@ -595,7 +597,11 @@ class SharedApi extends BaseApiController
             'referral_referrer_reward',
             'referral_receiver_reward',
             'referral_max_discount_percent',
-            'referral_min_purchase'
+            'referral_min_purchase',
+            // Gemini-F7_2026-12-25 START
+            'top_picks_limit',
+            'choosen_limit',
+            // Gemini-F7_2026-12-25 END
         ];
 
         // Validate certain float fields (positive floats)
