@@ -139,12 +139,22 @@ export default function BrowseClient() {
             return (
               <form onSubmit={handleSearch} className="row g-3 align-items-end">
                 <div className="col-md-2">
+                  {/* Gemini-B7_2026-12-25 START */}
+                  {/* OLD CODE — retained for reference:
                   <label className="form-label small fw-bold text-muted mb-1">Sell &amp; Rent</label>
                   <select className="form-select shadow-none" style={inputStyle} value={listingType} onChange={(e) => setListingType(e.target.value)}>
                     <option value="">All (Sell &amp; Rent)</option>
                     <option value="sell">Sell</option>
                     <option value="rent">Rent</option>
                   </select>
+                  */}
+                  <label className="form-label small fw-bold text-muted mb-1">Buy &amp; Rent</label>
+                  <select className="form-select shadow-none" style={inputStyle} value={listingType} onChange={(e) => setListingType(e.target.value)}>
+                    <option value="">All (Buy &amp; Rent)</option>
+                    <option value="sell">Buy</option>
+                    <option value="rent">Rent</option>
+                  </select>
+                  {/* Gemini-B7_2026-12-25 END */}
                 </div>
                 <div className="col-md-3">
                   <label className="form-label small fw-bold text-muted mb-1">State</label>

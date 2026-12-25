@@ -129,7 +129,7 @@ export default function HomePageClient({ isrData }: { isrData?: ISRData }) {
   // Editable content state
   const [heroSlides, setHeroSlides] = useState<HeroSlide[]>(defaultHeroSlides);
   const [displayCategories, setDisplayCategories] = useState<DisplayCategory[]>(defaultDisplayCategories);
-  const [ctaTitle, setCtaTitle] = useState('Start listing your <br /><span class="text-warning">product, it\'s free.</span>');
+  const [ctaTitle, setCtaTitle] = useState('Start listing your <br /><span class="text-warning">product/s, it\'s commission-free.</span>');
   const [ctaSubtitle, setCtaSubtitle] = useState('Join our elite community of sellers and reach thousands of premium buyers.');
   const [footerDescription, setFooterDescription] = useState('Premium curated marketplace for the elite. Discover high-end fashion, electronics, and lifestyle essentials reserved for those who value quality.');
   const [sectionTitleCategories, setSectionTitleCategories] = useState('Browse by Essence.');

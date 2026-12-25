@@ -793,7 +793,7 @@ export default function LandingPageClient() {
           <div className="row align-items-center">
             <div className="col-lg-8">
               <h2 className="fw-900 mb-3 display-5" style={{ fontFamily: "'Outfit', sans-serif" }}>
-                Start listing your <br /><span className="text-warning">product, it&apos;s free.</span>
+                Start listing your <br /><span className="text-warning">product/s, it&apos;s commission-free.</span>
               </h2>
               <p className="lead text-muted mb-0">Join our elite community of sellers and reach thousands of premium buyers.</p>
             </div>

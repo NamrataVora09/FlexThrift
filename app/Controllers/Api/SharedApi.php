@@ -1760,7 +1760,13 @@ class SharedApi extends BaseApiController
                 'site_name',
                 'registration_terms',
                 'ga4_enabled',
-                'ga4_measurement_id'
+                // Gemini-F6_2026-12-25 START
+                // OLD CODE — retained for reference
+                // 'ga4_measurement_id'
+                'ga4_measurement_id',
+                'browse_banner_text',
+                'browse_banner_right_text'
+                // Gemini-F6_2026-12-25 END
             ])
             ->get()->getResultArray();
         // Gemini-F5_2026-12-15 END

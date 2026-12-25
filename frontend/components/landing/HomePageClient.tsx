@@ -626,6 +626,45 @@ export default function HomePageClient() {
   const [editingSection, setEditingSection] = useState<AotSection | null>(null);
   const [savingAot, setSavingAot] = useState(false);
 
+  // Gemini-F6_2026-12-25 START
+  const DEFAULT_BROWSE_BANNER_TEXT = 'Buy, Rent & Sell Pre-Loved Fashion';
+  const [browseBannerText, setBrowseBannerText] = useState<string>(DEFAULT_BROWSE_BANNER_TEXT);
+  const [browseBannerRightText, setBrowseBannerRightText] = useState<string>('');
+  const [editingBrowseBanner, setEditingBrowseBanner] = useState(false);
+  const [bannerDraft, setBannerDraft] = useState<string>(DEFAULT_BROWSE_BANNER_TEXT);
+  const [bannerRightDraft, setBannerRightDraft] = useState<string>('');
+  const [savingBanner, setSavingBanner] = useState(false);
+  const [navHeight, setNavHeight] = useState<number>(80);
+  const [bandHeight, setBandHeight] = useState<number>(60);
+  const bandRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (isLoading) return;
+    const navEl = document.querySelector('nav');
+    const measure = () => {
+      if (navEl) {
+        const nh = Math.round(navEl.getBoundingClientRect().height);
+        if (nh > 0) setNavHeight(prev => (prev === nh ? prev : nh));
+      }
+      if (bandRef.current) {
+        const bh = Math.round(bandRef.current.getBoundingClientRect().height);
+        if (bh > 0) setBandHeight(prev => (prev === bh ? prev : bh));
+      }
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro) {
+      if (navEl) ro.observe(navEl);
+      if (bandRef.current) ro.observe(bandRef.current);
+    }
+    window.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [isLoading]);
+  // Gemini-F6_2026-12-25 END
+
   useEffect(() => {
     fetch(`${API_BASE}/landing-content`)
       .then(r => r.json())
@@ -640,6 +679,14 @@ export default function HomePageClient() {
             setCatImgIdx(cards.map(() => 0));
           } catch { }
         }
+        // Gemini-F6_2026-12-25 START
+        if (res.success && typeof res.data?.browse_banner_text === 'string' && res.data.browse_banner_text.trim()) {
+          setBrowseBannerText(res.data.browse_banner_text.trim());
+        }
+        if (res.success && typeof res.data?.browse_banner_right_text === 'string') {
+          setBrowseBannerRightText(res.data.browse_banner_right_text.trim());
+        }
+        // Gemini-F6_2026-12-25 END
       })
       .catch(() => { });
   }, []);
@@ -708,6 +755,38 @@ export default function HomePageClient() {
       showToast.error("Save failed. Check console.");
     }
   };
+
+  // Gemini-F6_2026-12-25 START
+  const persistBrowseBanner = async () => {
+    const trimmed = bannerDraft.trim();
+    const trimmedRight = bannerRightDraft.trim();
+    if (!trimmed) {
+      showToast.error('Left banner headline text cannot be empty.');
+      return;
+    }
+    setSavingBanner(true);
+    try {
+      const res: any = await api.post<any>('/superadmin/update-landing-content', {
+        browse_banner_text: trimmed,
+        browse_banner_right_text: trimmedRight,
+      });
+      const isSuccess = res?.success === true || res?.data?.success === true;
+      if (!isSuccess) {
+        showToast.error(res?.message || 'Failed to save banner text.');
+        return;
+      }
+      setBrowseBannerText(trimmed);
+      setBrowseBannerRightText(trimmedRight);
+      setEditingBrowseBanner(false);
+      showToast.success('Browse banner text updated successfully!');
+    } catch (err: any) {
+      console.error('Save banner text error:', err?.response?.data || err);
+      showToast.error('Save failed. Check console.');
+    } finally {
+      setSavingBanner(false);
+    }
+  };
+  // Gemini-F6_2026-12-25 END
 
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -793,9 +872,109 @@ export default function HomePageClient() {
 
   return (
     <>
+      {/* Gemini-F6_2026-12-25 START */}
+      {/* OLD CODE — retained for reference
       <main className=' sm:pt-10 sm:px-2  xl:px-28 '>
 
         <LandingNavbar />
+
+        <div className="pt-[68px] sm:pt-[32px] lg:pt-[48px] mb-4">
+          <div className="relative w-full bg-[#f6f9f7] border border-gray-200/80 rounded-xl px-4 sm:px-8 py-3.5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
+            <div className="flex-1 flex flex-col md:flex-row items-center justify-center md:justify-between gap-4 md:gap-8 w-full max-w-4xl mx-auto">
+              <p className="font-['Playfair_Display'] italic text-[#008080] text-lg sm:text-xl md:text-2xl font-medium m-0 text-center md:text-left">
+                {browseBannerText}
+              </p>
+              <div className="flex flex-col items-center shrink-0">
+                <Link
+                  href="/buyer/browse"
+                  onClick={handleBuyerLinkClick}
+                  className="inline-flex items-center gap-1.5 bg-[#ef4444] hover:bg-[#dc2626] !text-white font-semibold text-xs sm:text-sm px-6 py-2 rounded-lg shadow-sm transition-colors whitespace-nowrap"
+                >
+                  Browse All Products <span aria-hidden="true">&rarr;</span>
+                </Link>
+                <span className="text-[11px] font-semibold text-gray-800 mt-1">
+                  No login required
+                </span>
+              </div>
+            </div>
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBannerDraft(browseBannerText);
+                  setEditingBrowseBanner(true);
+                }}
+                className="bg-black text-[#ffc63a] px-3 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 hover:bg-gray-900 transition-all shrink-0 cursor-pointer"
+              >
+                <i className="bi bi-pencil-square"></i> Edit Banner Text
+              </button>
+            )}
+          </div>
+        </div>
+      */}
+      <LandingNavbar />
+
+      {/* Full-width flush sticky top browse band docked directly under LandingNavbar */}
+      <div
+        ref={bandRef}
+        style={{ top: navHeight }}
+        className="fixed left-0 right-0 z-40 w-full bg-[#f6f9f7] border-b border-gray-200 shadow-[0_2px_8px_rgba(0,0,0,0.04)] px-6 md:px-4 xl:px-28 py-2"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-2 md:gap-4 w-full">
+          {/* Left: Configurable headline */}
+          <p className="font-['Playfair_Display'] italic text-[#008080] text-base sm:text-lg lg:text-[21px] font-medium m-0 text-center md:text-left md:justify-self-start leading-snug">
+            {browseBannerText}
+          </p>
+
+          {/* Center: Dead-center Browse All Products CTA */}
+          <div className="flex flex-col items-center justify-self-center">
+            <Link
+              href="/buyer/browse"
+              onClick={handleBuyerLinkClick}
+              className="inline-flex items-center gap-1.5 bg-[#ef4444] hover:bg-[#dc2626] !text-white font-semibold text-xs sm:text-sm px-6 py-1.5 rounded-lg shadow-sm transition-colors whitespace-nowrap"
+            >
+              Browse All Products <span aria-hidden="true">&rarr;</span>
+            </Link>
+            <span className="text-[10.5px] font-semibold text-gray-800 mt-0.5 leading-tight">
+              No login required
+            </span>
+          </div>
+
+          {/* Right: Configurable promo/coupon text + SuperAdmin edit trigger (or spacer so CTA stays dead-center) */}
+          <div
+            className={
+              isSuperAdmin || browseBannerRightText
+                ? 'flex flex-wrap items-center justify-center md:justify-end gap-3 md:justify-self-end'
+                : 'hidden md:block'
+            }
+          >
+            {browseBannerRightText && (
+              <p className="font-['Playfair_Display'] italic text-[#008080] text-sm sm:text-base lg:text-[18px] font-medium m-0 text-center md:text-right leading-snug">
+                {browseBannerRightText}
+              </p>
+            )}
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBannerDraft(browseBannerText);
+                  setBannerRightDraft(browseBannerRightText);
+                  setEditingBrowseBanner(true);
+                }}
+                className="bg-black text-[#ffc63a] px-3 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 hover:bg-gray-900 transition-all shrink-0 cursor-pointer"
+              >
+                <i className="bi bi-pencil-square"></i> Edit Banner Text
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <main
+        className='sm:px-2 xl:px-28'
+        style={{ paddingTop: navHeight + bandHeight + (isSuperAdmin ? 40 : 12) }}
+      >
+      {/* Gemini-F6_2026-12-25 END */}
 
         {/* Top Wide Banner Ad */}
         <div className="w-full my-4">
@@ -818,15 +997,30 @@ export default function HomePageClient() {
             )}
             {categoryCards.map((cat, i) => (
               <Fragment key={cat.name}>
+                {/* Gemini-F6_2026-12-25 START */}
+                {/* OLD CODE — retained for reference
                 <Link
                   href={`/buyer/browse?listing_type=${cat.slug}`}
                   onClick={handleBuyerLinkClick}
                   className={`flex sm:flex-row flex-col  ${i % 2 == 1 ? 'sm:flex-row-reverse flex-col' : ''} h-[390px] rounded-lg overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.1)] group relative`}
                 >
-                  {/* Left: category name — centered vertically & horizontally */}
                   <div className="sm:w-[30%] w-full shrink-0 flex  py-4 sm:py-0  items-center justify-center bg-[#e7efe5] z-10 px-4">
                     <h2 className="text-xl font-[Maven Pro] text-[20px]! font-bold text-black text-center">{cat.name}</h2>
                   </div>
+                */}
+                <Link
+                  href={`/buyer/browse?listing_type=${encodeURIComponent(cat.slug || cat.name)}`}
+                  onClick={handleBuyerLinkClick}
+                  className={`flex sm:flex-row flex-col  ${i % 2 == 1 ? 'sm:flex-row-reverse flex-col' : ''} h-[390px] rounded-lg overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.1)] group relative`}
+                >
+                  {/* Left: category name + Explore CTA — centered vertically & horizontally */}
+                  <div className="sm:w-[30%] w-full shrink-0 flex flex-col gap-3.5 py-4 sm:py-0 items-center justify-center bg-[#e7efe5] z-10 px-4">
+                    <h2 className="text-xl font-[Maven Pro] text-[20px]! font-bold text-black text-center m-0">{cat.name}</h2>
+                    <span className="inline-flex items-center gap-2 px-6 py-1.5 rounded-lg border-[1.5px] border-[#008080] bg-transparent text-sm font-medium text-[#111827] group-hover:bg-[#008080]/15 group-hover:!text-black transition-colors">
+                      Explore <span aria-hidden="true">&rarr;</span>
+                    </span>
+                  </div>
+                {/* Gemini-F6_2026-12-25 END */}
 
                   {/* Right: single auto-scrolling image */}
                   <div className="relative  w-full h-full flex-1 overflow-hidden">
@@ -888,9 +1082,16 @@ export default function HomePageClient() {
             {/* ── Login form ── */}
             {sidebarView === 'listing' && (
               <>
+                {/* Gemini-F6_2026-12-25 START */}
+                {/* OLD CODE — retained for reference
                 <h5 style={{ fontWeight: 500, fontSize: 18, fontFamily: 'Segoe UI, sans-serif', marginBottom: 8 }}>
                   Start listing your product, it&apos;s free
                 </h5>
+                */}
+                <h5 style={{ fontWeight: 500, fontSize: 18, fontFamily: 'Segoe UI, sans-serif', marginBottom: 8 }}>
+                  Start listing your product/s, it&apos;s commission-free
+                </h5>
+                {/* Gemini-F6_2026-12-25 END */}
                 <p style={{ fontSize: 14, fontWeight: 500, color: '#000', marginBottom: 16, fontFamily: "Segoe UI, sans-serif" }}>
                   You&apos;re looking to ...
                 </p>
@@ -1006,6 +1207,15 @@ export default function HomePageClient() {
                     Register
                 </Link>
                 {/*Namrata 19th Sep-BugUI.2 End*/}
+                {/* Gemini-F6_2026-12-25 START */}
+                <Link
+                  href="/buyer/browse"
+                  onClick={handleBuyerLinkClick}
+                  className="mt-3 text-center text-[14px] font-medium !text-[#008080] !underline hover:opacity-80 transition-opacity"
+                >
+                  Browse all products without login &rarr;
+                </Link>
+                {/* Gemini-F6_2026-12-25 END */}
               </>
             )}
 
@@ -1340,6 +1550,81 @@ export default function HomePageClient() {
           </div>
         </div>
       )}
+
+      {/* Gemini-F6_2026-12-25 START */}
+      {editingBrowseBanner && (
+        <div
+          className="fixed inset-0 bg-black/60 z-[9999] flex items-center justify-center p-4 backdrop-blur-sm"
+          onClick={e => { if (e.target === e.currentTarget && !savingBanner) setEditingBrowseBanner(false); }}
+        >
+          <div className="bg-white rounded-2xl w-full max-w-lg overflow-hidden flex flex-col shadow-2xl">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <h5 className="font-bold text-lg text-black m-0">Edit Top Browse Banner Text</h5>
+              <button
+                type="button"
+                disabled={savingBanner}
+                onClick={() => setEditingBrowseBanner(false)}
+                className="text-gray-400 hover:text-black text-2xl leading-none bg-transparent border-none cursor-pointer"
+              >
+                &times;
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase mb-2">
+                  Left Banner Headline Text
+                </label>
+                <input
+                  type="text"
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#ffc63a]"
+                  placeholder="e.g. Buy, Rent & Sell Pre-Loved Fashion"
+                  value={bannerDraft}
+                  onChange={e => setBannerDraft(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && !savingBanner) persistBrowseBanner(); }}
+                />
+                <p className="text-xs text-gray-500 mt-1.5 mb-0">
+                  Displayed on the left side of the top sticky bar.
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase mb-2">
+                  Right Promo / Coupon Text (Optional)
+                </label>
+                <input
+                  type="text"
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#ffc63a]"
+                  placeholder="e.g. Use code THRIFT10 for 10% OFF! (leave blank to hide)"
+                  value={bannerRightDraft}
+                  onChange={e => setBannerRightDraft(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && !savingBanner) persistBrowseBanner(); }}
+                />
+                <p className="text-xs text-gray-500 mt-1.5 mb-0">
+                  Displayed on the right side of the top sticky bar for flashing coupons or ongoing discounts. Leave blank to hide from visitors.
+                </p>
+              </div>
+            </div>
+            <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={savingBanner}
+                onClick={() => setEditingBrowseBanner(false)}
+                className="px-5 py-2 rounded-xl bg-gray-100 font-bold text-gray-600 hover:bg-gray-200 transition-all border-none cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingBanner}
+                onClick={persistBrowseBanner}
+                className="px-6 py-2 rounded-xl bg-[#ffc63a] font-bold text-black hover:bg-[#e6b035] transition-all border-none cursor-pointer disabled:opacity-60"
+              >
+                {savingBanner ? 'Saving…' : 'Save Banner Text'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Gemini-F6_2026-12-25 END */}
     </>
   );
 }
