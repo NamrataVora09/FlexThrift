@@ -632,6 +632,35 @@ export default function HomePageClient() {
   const [editingBrowseBanner, setEditingBrowseBanner] = useState(false);
   const [bannerDraft, setBannerDraft] = useState<string>(DEFAULT_BROWSE_BANNER_TEXT);
   const [savingBanner, setSavingBanner] = useState(false);
+  const [navHeight, setNavHeight] = useState<number>(80);
+  const [bandHeight, setBandHeight] = useState<number>(60);
+  const bandRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (isLoading) return;
+    const navEl = document.querySelector('nav');
+    const measure = () => {
+      if (navEl) {
+        const nh = Math.round(navEl.getBoundingClientRect().height);
+        if (nh > 0) setNavHeight(prev => (prev === nh ? prev : nh));
+      }
+      if (bandRef.current) {
+        const bh = Math.round(bandRef.current.getBoundingClientRect().height);
+        if (bh > 0) setBandHeight(prev => (prev === bh ? prev : bh));
+      }
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro) {
+      if (navEl) ro.observe(navEl);
+      if (bandRef.current) ro.observe(bandRef.current);
+    }
+    window.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [isLoading]);
   // Gemini-F6_2026-12-25 END
 
   useEffect(() => {
@@ -835,12 +864,12 @@ export default function HomePageClient() {
 
   return (
     <>
+      {/* Gemini-F6_2026-12-25 START */}
+      {/* OLD CODE — retained for reference
       <main className=' sm:pt-10 sm:px-2  xl:px-28 '>
 
         <LandingNavbar />
 
-        {/* Gemini-F6_2026-12-25 START */}
-        {/* Top Guest Browse Bar (configurable by SuperAdmin via browse_banner_text) */}
         <div className="pt-[68px] sm:pt-[32px] lg:pt-[48px] mb-4">
           <div className="relative w-full bg-[#f6f9f7] border border-gray-200/80 rounded-xl px-4 sm:px-8 py-3.5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
             <div className="flex-1 flex flex-col md:flex-row items-center justify-center md:justify-between gap-4 md:gap-8 w-full max-w-4xl mx-auto">
@@ -874,7 +903,58 @@ export default function HomePageClient() {
             )}
           </div>
         </div>
-        {/* Gemini-F6_2026-12-25 END */}
+      */}
+      <LandingNavbar />
+
+      {/* Full-width flush sticky top browse band docked directly under LandingNavbar */}
+      <div
+        ref={bandRef}
+        style={{ top: navHeight }}
+        className="fixed left-0 right-0 z-40 w-full bg-[#f6f9f7] border-b border-gray-200 shadow-[0_2px_8px_rgba(0,0,0,0.04)] px-6 md:px-4 xl:px-28 py-2"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-2 md:gap-4 w-full">
+          {/* Left: Configurable headline */}
+          <p className="font-['Playfair_Display'] italic text-[#008080] text-base sm:text-lg lg:text-[21px] font-medium m-0 text-center md:text-left md:justify-self-start leading-snug">
+            {browseBannerText}
+          </p>
+
+          {/* Center: Dead-center Browse All Products CTA */}
+          <div className="flex flex-col items-center justify-self-center">
+            <Link
+              href="/buyer/browse"
+              onClick={handleBuyerLinkClick}
+              className="inline-flex items-center gap-1.5 bg-[#ef4444] hover:bg-[#dc2626] !text-white font-semibold text-xs sm:text-sm px-6 py-1.5 rounded-lg shadow-sm transition-colors whitespace-nowrap"
+            >
+              Browse All Products <span aria-hidden="true">&rarr;</span>
+            </Link>
+            <span className="text-[10.5px] font-semibold text-gray-800 mt-0.5 leading-tight">
+              No login required
+            </span>
+          </div>
+
+          {/* Right: SuperAdmin edit trigger (or spacer so CTA stays dead-center) */}
+          <div className={isSuperAdmin ? 'flex justify-center md:justify-end md:justify-self-end' : 'hidden md:block'}>
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBannerDraft(browseBannerText);
+                  setEditingBrowseBanner(true);
+                }}
+                className="bg-black text-[#ffc63a] px-3 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 hover:bg-gray-900 transition-all shrink-0 cursor-pointer"
+              >
+                <i className="bi bi-pencil-square"></i> Edit Banner Text
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <main
+        className='sm:px-2 xl:px-28'
+        style={{ paddingTop: navHeight + bandHeight + (isSuperAdmin ? 40 : 12) }}
+      >
+      {/* Gemini-F6_2026-12-25 END */}
 
         {/* Top Wide Banner Ad */}
         <div className="w-full my-4">
@@ -914,9 +994,9 @@ export default function HomePageClient() {
                   className={`flex sm:flex-row flex-col  ${i % 2 == 1 ? 'sm:flex-row-reverse flex-col' : ''} h-[390px] rounded-lg overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.1)] group relative`}
                 >
                   {/* Left: category name + Explore CTA — centered vertically & horizontally */}
-                  <div className="sm:w-[30%] w-full shrink-0 flex flex-col gap-3 py-4 sm:py-0 items-center justify-center bg-[#e7efe5] z-10 px-4">
+                  <div className="sm:w-[30%] w-full shrink-0 flex flex-col gap-3.5 py-4 sm:py-0 items-center justify-center bg-[#e7efe5] z-10 px-4">
                     <h2 className="text-xl font-[Maven Pro] text-[20px]! font-bold text-black text-center m-0">{cat.name}</h2>
-                    <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md border border-gray-400 bg-transparent text-xs font-medium text-gray-800 group-hover:bg-black group-hover:text-white group-hover:border-black transition-colors">
+                    <span className="inline-flex items-center gap-2 px-6 py-1.5 rounded-lg border-[1.5px] border-[#008080] bg-transparent text-sm font-medium text-[#111827] group-hover:bg-[#008080]/15 group-hover:!text-black transition-colors">
                       Explore <span aria-hidden="true">&rarr;</span>
                     </span>
                   </div>
