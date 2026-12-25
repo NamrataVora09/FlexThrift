@@ -62,6 +62,8 @@ class ProductModel extends Model
         'admin_remarks',
         'views_count',
         'is_featured',
+        // Gemini-F7_2026-12-25
+        'display_tier',
         'price_category',
         'required_badges'
     ];

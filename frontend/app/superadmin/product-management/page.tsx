@@ -13,10 +13,23 @@ interface Product {
   seller_name: string; seller_email: string; image?: string; status: string;
   is_featured: number | string; gender: string; color: string; used_times: string;
   created_at: string; views_count: string;
+  // Gemini-F7_2026-12-25
+  display_tier?: 'top_pick' | 'premium' | 'choosen' | null;
 }
+
+// Gemini-F7_2026-12-25 START
+interface TierSummary {
+  top_picks_limit: number;
+  choosen_limit: number;
+  top_pick_count: number;
+  choosen_count: number;
+}
+// Gemini-F7_2026-12-25 END
 
 interface PageData {
   products: Product[];
+  // Gemini-F7_2026-12-25
+  tier_summary?: TierSummary;
   pagination: { page: number; total: number; total_pages: number; per_page: number };
 }
 
@@ -35,6 +48,8 @@ export default function ProductManagementPage() {
   const [newStatus, setNewStatus] = useState('');
   const [remarks, setRemarks] = useState('');
   const [deleteModal, setDeleteModal] = useState<{ id: number; title: string } | null>(null);
+  // Gemini-F7_2026-12-25
+  const [updatingTierId, setUpdatingTierId] = useState<number | null>(null);
 
   const load = (p = page) => {
     setLoading(true);
@@ -62,6 +77,51 @@ export default function ProductManagementPage() {
       setData({ ...data, products: data.products.map(p => p.id === id ? { ...p, is_featured: res.data?.is_featured ?? (Number(p.is_featured) ? 0 : 1) } : p) });
     }
   };
+
+  // Gemini-F7_2026-12-25 START
+  const updateDisplayTier = async (product: Product, rawNextTier: string) => {
+    if (!data) return;
+    const nextTier = (rawNextTier || null) as Product['display_tier'];
+    const currentTier = product.display_tier || null;
+    if (nextTier === currentTier) return;
+
+    const summary = data.tier_summary ?? {
+      top_picks_limit: 5,
+      choosen_limit: 3,
+      top_pick_count: data.products.filter(pr => pr.display_tier === 'top_pick').length,
+      choosen_count: data.products.filter(pr => pr.display_tier === 'choosen').length,
+    };
+
+    if (nextTier === 'top_pick' && currentTier !== 'top_pick' && (summary.top_picks_limit <= 0 || summary.top_pick_count >= summary.top_picks_limit)) {
+      toast.error(`Maximum Top Picks limit (${summary.top_picks_limit}) reached. Remove an existing Top Pick or increase Max Top Picks Displayed in Settings.`);
+      return;
+    }
+    if (nextTier === 'choosen' && currentTier !== 'choosen' && (summary.choosen_limit <= 0 || summary.choosen_count >= summary.choosen_limit)) {
+      toast.error(`Maximum Choosen limit (${summary.choosen_limit}) reached. Remove an existing Choosen product or increase Max Choosen Displayed in Settings.`);
+      return;
+    }
+
+    setUpdatingTierId(product.id);
+    const res: any = await api.post(`/superadmin/update-display-tier/${product.id}`, { display_tier: rawNextTier });
+    setUpdatingTierId(null);
+
+    if (res?.success) {
+      const savedTier = (res.display_tier ?? res.data?.display_tier ?? nextTier) as Product['display_tier'];
+      const freshSummary = (res.tier_summary ?? res.data?.tier_summary ?? summary) as TierSummary;
+      setData(prev => prev ? {
+        ...prev,
+        tier_summary: freshSummary,
+        products: prev.products.map(pr => pr.id === product.id ? { ...pr, display_tier: savedTier } : pr),
+      } : prev);
+      toast.success(res.message || 'Display tier updated');
+    } else {
+      if (res?.tier_summary) {
+        setData(prev => prev ? { ...prev, tier_summary: res.tier_summary } : prev);
+      }
+      toast.error(res?.message || 'Failed to update display tier');
+    }
+  };
+  // Gemini-F7_2026-12-25 END
 
   const changeStatus = async () => {
     if (!statusModal || !newStatus) return;
@@ -147,9 +207,29 @@ export default function ProductManagementPage() {
             <h2 style={{ fontWeight: 700 }}><i className="bi bi-boxes" style={{ color: '#ffc63a' }}></i> Product Management</h2>
             <p className="text-muted mb-0 small">Manage all products across the platform</p>
           </div>
+          {/* Gemini-F7_2026-12-25 START */}
+          {/* OLD CODE — retained for reference:
           {data && <div className="d-flex gap-2 align-items-center">
             <span className="badge bg-dark rounded-pill px-3 py-2" style={{ fontSize: '0.8rem' }}>{data.pagination.total} total products</span>
           </div>}
+          */}
+          {data && <div className="d-flex gap-2 align-items-center flex-wrap">
+            {data.tier_summary && (
+              <>
+                <span className="badge rounded-pill px-3 py-2" style={{ fontSize: '0.78rem', background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' }}>
+                  Top Picks: {data.tier_summary.top_pick_count} / {data.tier_summary.top_picks_limit}
+                </span>
+                <span className="badge rounded-pill px-3 py-2" style={{ fontSize: '0.78rem', background: '#e0f2fe', color: '#075985', border: '1px solid #bae6fd' }}>
+                  Choosen: {data.tier_summary.choosen_count} / {data.tier_summary.choosen_limit}
+                </span>
+                <Link href="/superadmin/settings" className="btn btn-sm btn-outline-secondary rounded-pill px-3" style={{ fontSize: '0.76rem', fontWeight: 600 }}>
+                  <i className="bi bi-sliders me-1"></i>Tier Limits
+                </Link>
+              </>
+            )}
+            <span className="badge bg-dark rounded-pill px-3 py-2" style={{ fontSize: '0.8rem' }}>{data.pagination.total} total products</span>
+          </div>}
+          {/* Gemini-F7_2026-12-25 END */}
         </div>
 
         {/* Filters */}
@@ -262,6 +342,8 @@ export default function ProductManagementPage() {
                       <th style={{ padding: '12px', fontWeight: 700 }}>Price</th>
                       <th style={{ padding: '12px', fontWeight: 700 }}>Status</th>
                       <th style={{ padding: '12px', fontWeight: 700 }}>Featured</th>
+                      {/* Gemini-F7_2026-12-25 */}
+                      <th style={{ padding: '12px', fontWeight: 700 }}>Display Tier</th>
                       <th style={{ padding: '12px', fontWeight: 700, textAlign: 'center' }}>Actions</th>
                     </tr>
                   </thead>
@@ -320,6 +402,44 @@ export default function ProductManagementPage() {
                             <i className={`bi bi-star${Number(p.is_featured) ? '-fill' : ''}`}></i>
                           </button>
                         </td>
+                        {/* Gemini-F7_2026-12-25 START */}
+                        <td style={{ padding: '10px 12px', minWidth: 150 }}>
+                          <select
+                            className="form-select form-select-sm shadow-none"
+                            value={p.display_tier || ''}
+                            disabled={updatingTierId === p.id}
+                            onChange={(e) => updateDisplayTier(p, e.target.value)}
+                            style={{
+                              fontSize: '0.78rem',
+                              fontWeight: 600,
+                              borderRadius: 8,
+                              background: p.display_tier === 'top_pick'
+                                ? '#fef3c7'
+                                : p.display_tier === 'premium'
+                                ? '#ede9fe'
+                                : p.display_tier === 'choosen'
+                                ? '#e0f2fe'
+                                : '#fff',
+                              color: p.display_tier === 'top_pick'
+                                ? '#92400e'
+                                : p.display_tier === 'premium'
+                                ? '#5b21b6'
+                                : p.display_tier === 'choosen'
+                                ? '#075985'
+                                : '#374151',
+                            }}
+                          >
+                            <option value="">None (Normal)</option>
+                            <option value="top_pick">
+                              Top Pick{data?.tier_summary && p.display_tier !== 'top_pick' && (data.tier_summary.top_picks_limit <= 0 || data.tier_summary.top_pick_count >= data.tier_summary.top_picks_limit) ? ' (Full)' : ''}
+                            </option>
+                            <option value="premium">Premium</option>
+                            <option value="choosen">
+                              Choosen{data?.tier_summary && p.display_tier !== 'choosen' && (data.tier_summary.choosen_limit <= 0 || data.tier_summary.choosen_count >= data.tier_summary.choosen_limit) ? ' (Full)' : ''}
+                            </option>
+                          </select>
+                        </td>
+                        {/* Gemini-F7_2026-12-25 END */}
                         <td style={{ padding: '10px 12px', textAlign: 'center' }}>
                           <div className="d-flex gap-1 justify-content-center">
                             <Link 
@@ -342,7 +462,10 @@ export default function ProductManagementPage() {
                       </tr>
                     )) : (
                       <tr>
-                        <td colSpan={8} className="text-center py-5 text-muted">
+                        {/* Gemini-F7_2026-12-25 START */}
+                        {/* <td colSpan={8} className="text-center py-5 text-muted"> */}
+                        <td colSpan={9} className="text-center py-5 text-muted">
+                        {/* Gemini-F7_2026-12-25 END */}
                           <i className="bi bi-inbox" style={{ fontSize: '2.5rem', opacity: 0.3 }}></i>
                           <p className="mt-2 mb-0">No products found</p>
                         </td>

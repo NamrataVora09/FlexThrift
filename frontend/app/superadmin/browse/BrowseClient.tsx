@@ -10,6 +10,8 @@ interface Product {
   selling_price?: string; rental_cost?: string; seller_name: string;
   seller_rating_avg?: string; image?: string; status: string;
   is_featured?: number | string;
+  // Gemini-F7_2026-12-25
+  display_tier?: 'top_pick' | 'premium' | 'choosen' | null;
 }
 
 interface BrowseData {

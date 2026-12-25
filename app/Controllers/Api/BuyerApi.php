@@ -402,9 +402,53 @@ class BuyerApi extends BaseApiController
         // ─────────────────────────────────────────────────────────────────────
 
         $total = $builder->countAllResults(false);
-        $products = $builder->orderBy('p.created_at', 'DESC')
+        // Gemini-F7_2026-12-25 START
+        // OLD CODE — retained for reference
+        // $products = $builder->orderBy('p.created_at', 'DESC')
+        //     ->limit($perPage, $offset)
+        //     ->get()->getResultArray();
+        // NEW CODE — 4-tier priority sorting (top_pick[N] -> premium -> choosen[M] -> normal/overflow), created_at DESC, id DESC
+        $topPicksLimit = max(0, (int) getSystemSetting('top_picks_limit', 5));
+        $choosenLimit  = max(0, (int) getSystemSetting('choosen_limit', 3));
+
+        $topPickIds = [];
+        if ($topPicksLimit > 0) {
+            $t1Builder = clone $builder;
+            $t1Rows = $t1Builder->where('p.display_tier', 'top_pick')
+                ->orderBy('p.created_at', 'DESC')
+                ->orderBy('p.id', 'DESC')
+                ->limit($topPicksLimit)
+                ->get()->getResultArray();
+            $topPickIds = array_values(array_unique(array_filter(array_map('intval', array_column($t1Rows, 'id')))));
+        }
+
+        $choosenIds = [];
+        if ($choosenLimit > 0) {
+            $t3Builder = clone $builder;
+            $t3Rows = $t3Builder->where('p.display_tier', 'choosen')
+                ->orderBy('p.created_at', 'DESC')
+                ->orderBy('p.id', 'DESC')
+                ->limit($choosenLimit)
+                ->get()->getResultArray();
+            $choosenIds = array_values(array_unique(array_filter(array_map('intval', array_column($t3Rows, 'id')))));
+        }
+
+        $tierCases = [];
+        if (!empty($topPickIds)) {
+            $tierCases[] = "WHEN p.display_tier = 'top_pick' AND p.id IN (" . implode(',', $topPickIds) . ") THEN 1";
+        }
+        $tierCases[] = "WHEN p.display_tier = 'premium' THEN 2";
+        if (!empty($choosenIds)) {
+            $tierCases[] = "WHEN p.display_tier = 'choosen' AND p.id IN (" . implode(',', $choosenIds) . ") THEN 3";
+        }
+        $tierOrderExpr = 'CASE ' . implode(' ', $tierCases) . ' ELSE 4 END';
+
+        $products = $builder->orderBy($tierOrderExpr, 'ASC', false)
+            ->orderBy('p.created_at', 'DESC')
+            ->orderBy('p.id', 'DESC')
             ->limit($perPage, $offset)
             ->get()->getResultArray();
+        // Gemini-F7_2026-12-25 END
 
         // ── Filter sidebar options ────────────────────────────────────────────
         $categories = $db->table('categories')->select('id, category_name as name, field_config')->orderBy('category_name')->get()->getResultArray();
