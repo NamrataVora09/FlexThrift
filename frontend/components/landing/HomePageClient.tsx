@@ -1089,7 +1089,7 @@ export default function HomePageClient() {
                 </h5>
                 */}
                 <h5 style={{ fontWeight: 500, fontSize: 18, fontFamily: 'Segoe UI, sans-serif', marginBottom: 8 }}>
-                  Start listing your product, it&apos;s commission-free
+                  Start listing your product/s, it&apos;s commission-free
                 </h5>
                 {/* Gemini-F6_2026-12-25 END */}
                 <p style={{ fontSize: 14, fontWeight: 500, color: '#000', marginBottom: 16, fontFamily: "Segoe UI, sans-serif" }}>
