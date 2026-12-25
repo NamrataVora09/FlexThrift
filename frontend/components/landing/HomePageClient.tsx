@@ -629,8 +629,10 @@ export default function HomePageClient() {
   // Gemini-F6_2026-12-25 START
   const DEFAULT_BROWSE_BANNER_TEXT = 'Buy, Rent & Sell Pre-Loved Fashion';
   const [browseBannerText, setBrowseBannerText] = useState<string>(DEFAULT_BROWSE_BANNER_TEXT);
+  const [browseBannerRightText, setBrowseBannerRightText] = useState<string>('');
   const [editingBrowseBanner, setEditingBrowseBanner] = useState(false);
   const [bannerDraft, setBannerDraft] = useState<string>(DEFAULT_BROWSE_BANNER_TEXT);
+  const [bannerRightDraft, setBannerRightDraft] = useState<string>('');
   const [savingBanner, setSavingBanner] = useState(false);
   const [navHeight, setNavHeight] = useState<number>(80);
   const [bandHeight, setBandHeight] = useState<number>(60);
@@ -680,6 +682,9 @@ export default function HomePageClient() {
         // Gemini-F6_2026-12-25 START
         if (res.success && typeof res.data?.browse_banner_text === 'string' && res.data.browse_banner_text.trim()) {
           setBrowseBannerText(res.data.browse_banner_text.trim());
+        }
+        if (res.success && typeof res.data?.browse_banner_right_text === 'string') {
+          setBrowseBannerRightText(res.data.browse_banner_right_text.trim());
         }
         // Gemini-F6_2026-12-25 END
       })
@@ -754,14 +759,16 @@ export default function HomePageClient() {
   // Gemini-F6_2026-12-25 START
   const persistBrowseBanner = async () => {
     const trimmed = bannerDraft.trim();
+    const trimmedRight = bannerRightDraft.trim();
     if (!trimmed) {
-      showToast.error('Banner text cannot be empty.');
+      showToast.error('Left banner headline text cannot be empty.');
       return;
     }
     setSavingBanner(true);
     try {
       const res: any = await api.post<any>('/superadmin/update-landing-content', {
         browse_banner_text: trimmed,
+        browse_banner_right_text: trimmedRight,
       });
       const isSuccess = res?.success === true || res?.data?.success === true;
       if (!isSuccess) {
@@ -769,6 +776,7 @@ export default function HomePageClient() {
         return;
       }
       setBrowseBannerText(trimmed);
+      setBrowseBannerRightText(trimmedRight);
       setEditingBrowseBanner(false);
       showToast.success('Browse banner text updated successfully!');
     } catch (err: any) {
@@ -932,13 +940,25 @@ export default function HomePageClient() {
             </span>
           </div>
 
-          {/* Right: SuperAdmin edit trigger (or spacer so CTA stays dead-center) */}
-          <div className={isSuperAdmin ? 'flex justify-center md:justify-end md:justify-self-end' : 'hidden md:block'}>
+          {/* Right: Configurable promo/coupon text + SuperAdmin edit trigger (or spacer so CTA stays dead-center) */}
+          <div
+            className={
+              isSuperAdmin || browseBannerRightText
+                ? 'flex flex-wrap items-center justify-center md:justify-end gap-3 md:justify-self-end'
+                : 'hidden md:block'
+            }
+          >
+            {browseBannerRightText && (
+              <p className="font-['Playfair_Display'] italic text-[#008080] text-sm sm:text-base lg:text-[18px] font-medium m-0 text-center md:text-right leading-snug">
+                {browseBannerRightText}
+              </p>
+            )}
             {isSuperAdmin && (
               <button
                 type="button"
                 onClick={() => {
                   setBannerDraft(browseBannerText);
+                  setBannerRightDraft(browseBannerRightText);
                   setEditingBrowseBanner(true);
                 }}
                 className="bg-black text-[#ffc63a] px-3 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 hover:bg-gray-900 transition-all shrink-0 cursor-pointer"
@@ -1549,21 +1569,39 @@ export default function HomePageClient() {
                 &times;
               </button>
             </div>
-            <div className="p-6">
-              <label className="block text-xs font-bold text-gray-500 uppercase mb-2">
-                Banner Headline Text
-              </label>
-              <input
-                type="text"
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#ffc63a]"
-                placeholder="e.g. Buy, Rent & Sell Pre-Loved Fashion"
-                value={bannerDraft}
-                onChange={e => setBannerDraft(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !savingBanner) persistBrowseBanner(); }}
-              />
-              <p className="text-xs text-gray-500 mt-2 mb-0">
-                Displayed at the top of the landing page next to the &ldquo;Browse All Products&rdquo; button.
-              </p>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase mb-2">
+                  Left Banner Headline Text
+                </label>
+                <input
+                  type="text"
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#ffc63a]"
+                  placeholder="e.g. Buy, Rent & Sell Pre-Loved Fashion"
+                  value={bannerDraft}
+                  onChange={e => setBannerDraft(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && !savingBanner) persistBrowseBanner(); }}
+                />
+                <p className="text-xs text-gray-500 mt-1.5 mb-0">
+                  Displayed on the left side of the top sticky bar.
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase mb-2">
+                  Right Promo / Coupon Text (Optional)
+                </label>
+                <input
+                  type="text"
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#ffc63a]"
+                  placeholder="e.g. Use code THRIFT10 for 10% OFF! (leave blank to hide)"
+                  value={bannerRightDraft}
+                  onChange={e => setBannerRightDraft(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && !savingBanner) persistBrowseBanner(); }}
+                />
+                <p className="text-xs text-gray-500 mt-1.5 mb-0">
+                  Displayed on the right side of the top sticky bar for flashing coupons or ongoing discounts. Leave blank to hide from visitors.
+                </p>
+              </div>
             </div>
             <div className="px-6 py-4 border-t border-gray-100 flex justify-end gap-3">
               <button

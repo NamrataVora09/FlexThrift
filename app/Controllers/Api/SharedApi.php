@@ -1764,7 +1764,8 @@ class SharedApi extends BaseApiController
                 // OLD CODE — retained for reference
                 // 'ga4_measurement_id'
                 'ga4_measurement_id',
-                'browse_banner_text'
+                'browse_banner_text',
+                'browse_banner_right_text'
                 // Gemini-F6_2026-12-25 END
             ])
             ->get()->getResultArray();

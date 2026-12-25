@@ -5315,7 +5315,7 @@ private function processImage($source, $subDir): ?string
             // Gemini-F6_2026-12-25 START
             // OLD CODE — retained for reference
             // 'aot_sections', 'category_cards', 'site_name',
-            'aot_sections', 'category_cards', 'site_name', 'browse_banner_text',
+            'aot_sections', 'category_cards', 'site_name', 'browse_banner_text', 'browse_banner_right_text',
             // Gemini-F6_2026-12-25 END
         ];
 
