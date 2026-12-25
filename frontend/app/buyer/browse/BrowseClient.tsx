@@ -778,9 +778,15 @@ export default function BrowsePage() {
   // ── Active filter chips ───────────────────────────────────────────────────
   const activeChips: { label: string; key: string; val?: string }[] = [];
   // Gemini-F1_2026-11-28 START
+  // Gemini-B7_2026-12-25 START
+  // OLD CODE — retained for reference
+  // filters.dealTypes.forEach(dt => {
+  //   activeChips.push({ label: dt === 'sell' ? 'Sell' : 'Rent', key: 'dealTypes', val: dt });
+  // });
   filters.dealTypes.forEach(dt => {
-    activeChips.push({ label: dt === 'sell' ? 'Sell' : 'Rent', key: 'dealTypes', val: dt });
+    activeChips.push({ label: dt === 'sell' ? 'Buy' : 'Rent', key: 'dealTypes', val: dt });
   });
+  // Gemini-B7_2026-12-25 END
   filters.states.forEach(st => {
     activeChips.push({ label: `State: ${st}`, key: 'states', val: st });
   });
@@ -2936,7 +2942,10 @@ function EliteSidebar({
       <div className="em-sidebar-section">
         {/* Gemini-B1_2026-11-28 START */}
         {/* <SectionTitle id="dealType" label="Sell & Rent" count={filters.dealTypes.length} /> */}
-        <SidebarSectionTitle id="dealType" label="Sell & Rent" count={filters.dealTypes.length} isOpen={!!open.dealType} onToggle={toggle} />
+        {/* Gemini-B7_2026-12-25 START */}
+        {/* OLD CODE — retained for reference: <SidebarSectionTitle id="dealType" label="Sell & Rent" count={filters.dealTypes.length} isOpen={!!open.dealType} onToggle={toggle} /> */}
+        <SidebarSectionTitle id="dealType" label="Buy & Rent" count={filters.dealTypes.length} isOpen={!!open.dealType} onToggle={toggle} />
+        {/* Gemini-B7_2026-12-25 END */}
         {/* {open.dealType && (
           <CheckboxGroup
             items={
@@ -2953,7 +2962,10 @@ function EliteSidebar({
             items={
               (filterOptions?.deal_types && filterOptions.deal_types.length > 0)
                 ? filterOptions.deal_types.map(d => ({ value: d.value, label: d.label }))
-                : [{ value: 'sell', label: 'Sell' }, { value: 'rent', label: 'Rent' }]
+                /* Gemini-B7_2026-12-25 START */
+                /* OLD CODE — retained for reference: : [{ value: 'sell', label: 'Sell' }, { value: 'rent', label: 'Rent' }] */
+                : [{ value: 'sell', label: 'Buy' }, { value: 'rent', label: 'Rent' }]
+                /* Gemini-B7_2026-12-25 END */
             }
             activeVals={filters.dealTypes}
             onSelect={(v) => setFilter('dealTypes', v)}

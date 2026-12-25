@@ -568,10 +568,17 @@ class BuyerApi extends BaseApiController
                     'genders' => $genders,
                     'sizes' => array_column($sizesRaw, 'size'),
                     'price_range' => $priceRange ?: ['min_price' => 0, 'max_price' => 100000],
+                    // Gemini-B7_2026-12-25 START
+                    // OLD CODE — retained for reference
+                    // 'deal_types' => [
+                    //     ['value' => 'sell', 'label' => 'Sell'],
+                    //     ['value' => 'rent', 'label' => 'Rent'],
+                    // ],
                     'deal_types' => [
-                        ['value' => 'sell', 'label' => 'Sell'],
+                        ['value' => 'sell', 'label' => 'Buy'],
                         ['value' => 'rent', 'label' => 'Rent'],
-                ],
+                    ],
+                    // Gemini-B7_2026-12-25 END
                     'locations' => $mergedLocations,
                     // Gemini-B6_2026-12-20
                     'spec_ranges' => $specRanges,

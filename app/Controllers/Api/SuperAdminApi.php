@@ -5312,7 +5312,11 @@ private function processImage($source, $subDir): ?string
             'footer_quick_links', 'footer_policy_links', 'footer_social_links',
             'footer_sections', 'footer_category_links', 'footer_section_titles',
             'how_it_works_steps', 'stats_banner', 'trust_features', 'testimonials',
-            'aot_sections', 'category_cards', 'site_name',
+            // Gemini-F6_2026-12-25 START
+            // OLD CODE — retained for reference
+            // 'aot_sections', 'category_cards', 'site_name',
+            'aot_sections', 'category_cards', 'site_name', 'browse_banner_text',
+            // Gemini-F6_2026-12-25 END
         ];
 
         $saved = 0;
